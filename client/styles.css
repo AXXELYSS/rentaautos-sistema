@@ -16,6 +16,7 @@
   --positive: #25664e;
   --negative: #a12b35;
   --warning: #805714;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --gap: 24px;
   font-size: 14px;
   line-height: 1.5;
@@ -346,13 +347,13 @@ input::placeholder {
   font-size: 12px;
   transition:
     background-color 0.15s,
-    transform 0.15s;
+    transform 150ms var(--ease-out);
 }
 .button:hover {
   background: #f1f4f5;
 }
-.button:active {
-  transform: translateY(1px);
+.button:active:not(:disabled) {
+  transform: scale(0.97);
 }
 .button.primary {
   background: #20292d;
@@ -2605,5 +2606,145 @@ td small {
   }
   .receipt footer {
     font-size: 11px;
+  }
+}
+
+/* Oficina autenticada */
+.access-page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 32px 20px;
+  background: #e9eeeb;
+}
+.access-grid {
+  width: min(100%, 880px);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid #d5ded9;
+  background: white;
+}
+.access-intro {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 44px;
+  background: #203831;
+  color: #fff;
+  padding: 42px;
+}
+.access-intro .brand {
+  padding: 0;
+}
+.access-intro .brand svg {
+  stroke: #a6d6be;
+}
+.access-intro .brand-dot {
+  color: #a6d6be;
+}
+.access-intro h1 {
+  font-size: clamp(26px, 4vw, 32px);
+  line-height: 1.15;
+}
+.access-intro p {
+  margin-top: 12px;
+  color: #d5e6df;
+  max-width: 30ch;
+}
+.access-workflow {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.access-workflow li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid #587067;
+}
+.access-workflow svg {
+  color: #a6d6be;
+}
+.access-panel {
+  padding: 42px;
+  align-self: center;
+  min-width: 0;
+}
+.access-panel .form-content {
+  padding: 0;
+  gap: 16px;
+}
+.access-panel h2 {
+  font-size: 22px;
+  letter-spacing: -0.3px;
+}
+.access-panel input,
+.access-panel .button {
+  min-height: 44px;
+}
+.access-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: flex-start;
+}
+.access-links button {
+  min-height: 32px;
+  text-align: left;
+}
+.connection .sync-button {
+  width: 28px;
+  height: 28px;
+}
+.financial-summary .pending-link {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--accent);
+}
+.toast {
+  opacity: 1;
+  transition: opacity 200ms var(--ease-out);
+}
+@starting-style {
+  .toast {
+    opacity: 0;
+  }
+}
+@media (max-width: 660px) {
+  .access-page {
+    align-items: start;
+  }
+  .access-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .access-intro {
+    padding: 24px;
+    gap: 20px;
+  }
+  .access-workflow {
+    display: none;
+  }
+  .access-panel {
+    padding: 24px;
+  }
+  .access-links button {
+    min-height: 44px;
+  }
+  .connection .sync-button {
+    width: 44px;
+    height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .button:active:not(:disabled) {
+    transform: none;
+  }
+  .toast {
+    transition: none;
   }
 }

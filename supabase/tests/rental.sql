@@ -19,6 +19,12 @@ begin
   blocked:=false;
   begin
     insert into public.rental_reservas(auto_id,cliente_nombre,cliente_dni,fecha_inicio,fecha_fin)
+      values(c,'Reserva contenida','87654321',start_day+1,start_day+2);
+  exception when exclusion_violation then blocked:=true; end;
+  assert blocked,'REG-01: fully contained interval must fail';
+  blocked:=false;
+  begin
+    insert into public.rental_reservas(auto_id,cliente_nombre,cliente_dni,fecha_inicio,fecha_fin)
       values(c,'Otro cliente','87654321',start_day+3,start_day+5);
   exception when exclusion_violation then blocked:=true; end;
   assert blocked,'Inclusive overlap must fail';

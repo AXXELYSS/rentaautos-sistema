@@ -9,6 +9,7 @@ const labels: Record<string, string> = {
   en_curso: 'En curso',
   finalizada: 'Finalizada',
   cancelada: 'Cancelada',
+  saldo: 'Por cobrar',
 };
 export function Brand() {
   return (
@@ -45,8 +46,9 @@ export function Dialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    ref.current?.showModal();
-    return () => ref.current?.close();
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
   }, []);
   return (
     <dialog
@@ -74,11 +76,13 @@ export function Tabs({
   value,
   set,
   data,
+  outstanding = 0,
 }: {
   items: string[];
   value: string;
   set: (v: string) => void;
   data: Snapshot;
+  outstanding?: number;
 }) {
   return (
     <div className="tabs" role="group" aria-label="Filtrar por estado">
@@ -91,15 +95,17 @@ export function Tabs({
         >
           {item === 'todos' ? 'Todos' : labels[item]}
           <span>
-            {item === 'todos'
-              ? items.includes('activa')
-                ? data.reservas.length
-                : data.autos.length
-              : items.includes('activa')
-                ? data.reservas.filter((r) => r.estado === item).length
-                : data.autos.filter(
-                    (c) => carState(c, data.reservas, undefined, data.inspecciones) === item,
-                  ).length}
+            {item === 'saldo'
+              ? outstanding
+              : item === 'todos'
+                ? items.includes('activa')
+                  ? data.reservas.length
+                  : data.autos.length
+                : items.includes('activa')
+                  ? data.reservas.filter((r) => r.estado === item).length
+                  : data.autos.filter(
+                      (c) => carState(c, data.reservas, undefined, data.inspecciones) === item,
+                    ).length}
           </span>
         </button>
       ))}

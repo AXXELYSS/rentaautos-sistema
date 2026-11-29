@@ -1,87 +1,39 @@
 # Rentaautos
 
-Sistema de gestión de alquileres reescrito en **TypeScript + React**, con **Supabase** como backend: PostgreSQL, Auth, RLS y API de datos. Interfaz en español y precios en soles peruanos.
+Aplicación para operar una oficina de alquiler de vehículos. TypeScript, React y Supabase Auth/PostgreSQL. Cada cuenta administra su propia flota, reservas, pagos e inspecciones. La oficina conserva los datos en la base y abre con autenticación.
 
-**Para instalarlo y empezar a usarlo, sigue la [guía paso a paso para Windows](GUIA_USO.md).** Incluye los comandos, la configuración de Supabase y las soluciones a problemas comunes.
+## Empezar en Windows
 
-## Ejecutar
-
-Requiere Node.js 22.14 o posterior y npm.
+Con Node.js 22.14 o posterior y Docker Desktop abierto, ejecuta desde la carpeta del proyecto:
 
 ```powershell
-npm install
-npm run dev
+npm.cmd ci
+npm.cmd run db:local
+npm.cmd run dev
 ```
 
-Abre http://127.0.0.1:3000. La configuración del proyecto Supabase ya está en `.env.local` de esta copia. Este archivo está excluido de Git. En otra máquina, copia `.env.example` a `.env.local` y configura la **clave pública** de tu proyecto. Nunca uses una clave secreta ni `service_role` en variables `VITE_`.
+Abre **http://127.0.0.1:3000**. La [guía de uso](GUIA_USO.md) incluye instalación, creación de la primera cuenta, conexión con Supabase alojado y solución de problemas.
 
-```powershell
-npm run check
-npm run build
-npm start
-npm test
-```
+## Pruebas y sustentación
 
-`npm start` sirve la compilación local para revisión. Para publicar, sirve `dist/client` en un hosting estático y configura las URL de redirección de Auth en Supabase para el dominio elegido.
+- `npm.cmd test` ejecuta las unitarias y los flujos de interfaz con datos controlados.
+- `npm.cmd run test:office` comprueba la aplicación autenticada ante Supabase local.
+- `npm.cmd run test:sql` verifica la integración con PostgreSQL y revierte los datos de cada ejecución.
+- `npm.cmd run test:perf` mide la RPC de cotización con k6 en Docker.
+- `npm.cmd run build` y `npm.cmd run test:zap` preparan y escanean pasivamente la vista previa local.
+- `npm.cmd audit --json` consulta avisos de dependencias directas y transitivas.
 
-## Usar la aplicación
+Consulta el [índice de la evaluación final](docs/final/LEEME.md) para el informe, la matriz de casos, las evidencias y el guion de exposición.
 
-- La primera visita abre una demo con los cuatro vehículos originales y tres reservas ficticias. Puedes probar los formularios, búsquedas y cancelaciones. Los cambios de la demo viven en memoria y desaparecen al recargar.
-- Pulsa **Conectar mi oficina**, crea una cuenta, confirma el correo si Supabase lo solicita e inicia sesión. Los datos de la cuenta se guardan en Supabase.
-- Cada cuenta empieza con una oficina vacía. Agrega tus vehículos o pulsa **Cargar vehículos de ejemplo**. La demo del navegador no se importa automáticamente.
-- Crea reservas con nombre, DNI de ocho dígitos, auto y fechas. La cotización comprueba disponibilidad; PostgreSQL vuelve a validar y calcula el total al guardar.
-- Desde el detalle puedes editar una reserva antes de entregar el auto. Registra la entrega y la devolución con kilometraje, combustible y observaciones. La devolución finaliza el alquiler; cancelar libera el período antes de la entrega.
-- En **Pagos**, registra adelantos, cobros y reembolsos; consulta cobrado neto y saldo. El **Comprobante** se puede imprimir o guardar como PDF desde el navegador.
-- El resumen destaca devoluciones para hoy y atrasadas. Los mensajes de validación aparecen junto a cada campo.
-- Flota, reservas y clientes tienen búsqueda y exportación CSV. El calendario permite recorrer semanas y abrir una reserva.
+## Reglas operativas
 
-## Reglas del negocio
+El precio es la tarifa diaria acordada por la diferencia de días. Una reserva del 10 al 13 cobra tres días y ocupa ambos extremos del calendario. PostgreSQL recalcula el total y evita solapamientos. Antes de la entrega se pueden corregir fechas, vehículo y cliente. La devolución requiere una entrega previa, actualiza el odómetro y finaliza el alquiler.
 
-Precio = tarifa diaria × diferencia de días. Recojo y devolución son fechas ocupadas, de acuerdo con el proyecto original. Por ejemplo, una reserva del 10 al 13 cobra tres días e impide otra reserva del mismo auto que empiece el día 13. Se rechazan fechas invertidas, recojos pasados, DNI inválidos, placas duplicadas y vehículos en mantenimiento o alquiler externo.
+Los pagos y reembolsos quedan en un historial. El saldo se calcula sobre el cobro neto y permanece consultable después de la devolución. El comprobante de reserva se puede imprimir o guardar desde el navegador.
 
-La exclusión GiST de PostgreSQL protege las reservas activas contra solapamientos. Los totales enviados por el cliente se sustituyen por el cálculo de base de datos. RLS limita lecturas y escrituras a la cuenta propietaria; un cliente no puede cambiar el propietario de un auto ni acceder a la oficina de otra cuenta.
+## Repositorio
 
-## Supabase configurado
-
-Proyecto: `qexbfirzwpkmekdwmleo`.
-
-- MCP registrado y autenticado mediante OAuth.
-- Tres migraciones aplicadas: `rental_initial`, `rental_operations` y `rental_operations_hardening`. Tablas `rental_autos`, `rental_reservas`, `rental_pagos` y `rental_inspecciones`, protegidas con RLS.
-- Tipos TypeScript generados desde el esquema desplegado.
-- Clave pública configurada localmente. La autorización MCP administra el proyecto; la sesión de cada usuario de la aplicación se gestiona por separado con Supabase Auth.
-
-Para un proyecto nuevo, aplica todos los archivos de `supabase/migrations/` en orden mediante Supabase CLI o el editor SQL. `supabase/tests/rental.sql` y `supabase/tests/operations.sql` verifican las reglas y RLS dentro de transacciones que terminan en ROLLBACK. No dejan usuarios ni datos de prueba.
-
-## Estructura
-
-```text
-client/
-  App.tsx                  Navegación, sesión y operaciones
-  components/             Formularios, detalle, pagos, comprobante y autenticación
-  components/Fleet.tsx     Calendario y lista de vehículos
-  components/ui.tsx        Diálogos, filtros y controles comunes
-  supabase.ts              Cliente tipado, consultas y errores
-  database.types.ts        Tipos del esquema real
-  domain.ts                Tipos, fechas, moneda y datos de demo
-  operations.ts            Reglas operativas de la demo
-  validation.ts            Validaciones compartidas por campo
-  export.ts                Exportación CSV
-  styles.css               Diseño responsive
-supabase/migrations/       Esquema versionado aplicado
-supabase/tests/            Pruebas SQL con rollback
-e2e/                      Pruebas Playwright de interfaz y conexión remota
-docs/                     Contexto, decisiones y evidencias
-legacy/laravel/           Código PHP original conservado
-```
-
-El código antiguo no participa en la nueva aplicación. Se conserva para consulta, junto con sus dependencias y configuración originales. No se encontró una base de datos con datos reales que importar; esta migración implementa las entidades y reglas presentes en el código.
-
-## Diseño y verificación
-
-Se aplicó **Taste Skill**, dirección Framed sheet, seed `657109794`. La tipografía IBM Plex Sans se sirve localmente. La identidad utiliza un marco gris verdoso y un calendario de ocupación por matrícula; no utiliza fotografías externas. Los autos de la tabla son ilustraciones SVG esquemáticas.
-
-Evidencias y límites de las comprobaciones: [docs/verification/RESULTADOS.md](docs/verification/RESULTADOS.md). El análisis del sistema original y las decisiones están en [docs/CONTEXTO.md](docs/CONTEXTO.md).
-
-## Segunda revisión
-
-Las seis mejoras de seguimiento están descritas en [docs/SEGUNDA-REVISION.md](docs/SEGUNDA-REVISION.md), con reglas, pruebas y casos de caja negra. Esta rama conserva la migración inicial a React/TypeScript y Supabase; el Laravel original permanece en `legacy/laravel`.
+- `client/` contiene el espacio de trabajo, autenticación, reglas de interfaz y configuración de Supabase.
+- `supabase/migrations/` contiene el esquema reproducible. `supabase/tests/` contiene verificaciones transaccionales.
+- `tests/` y `e2e/` contienen pruebas y sus ejecutores.
+- `legacy/laravel/` y `docs/evidencias/` conservan la versión y el informe de la evaluación parcial.

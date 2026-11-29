@@ -1,165 +1,77 @@
-# Cómo instalar y usar Rentaautos
+# Instalación y uso de Rentaautos en Windows
 
-Guía para ejecutar la segunda revisión en Windows. Los comandos se escriben en PowerShell, dentro de la carpeta del proyecto.
+Abre PowerShell dentro de la carpeta que contiene `package.json`. Los comandos usan `npm.cmd` para funcionar también cuando PowerShell bloquea la ejecución de `npm.ps1`.
 
-## 1. Requisitos
+## Instalar la oficina con Supabase local
 
-- Node.js 22.14 o posterior, con npm.
-- Git, para descargar el repositorio con los comandos siguientes.
-- Conexión a Internet para instalar dependencias y utilizar Supabase.
-
-Comprueba la instalación:
+Necesitas Node.js 22.14 o posterior, Docker Desktop activo y conexión a Internet para la primera descarga. Microsoft Edge se utiliza para las pruebas de navegador.
 
 ```powershell
 node --version
-npm --version
-git --version
+docker info
+npm.cmd ci
+npm.cmd run db:local
+npm.cmd run dev
 ```
 
-La versión actual funciona con React, TypeScript y Supabase. No necesitas iniciar PHP, Laravel, Composer, XAMPP ni una base de datos local.
+La primera ejecución de Supabase descarga contenedores y aplica las migraciones de `supabase/migrations/`. El comando crea `.env.local` con la URL y la clave pública locales si el archivo todavía no existe.
 
-## 2. Descargar la rama correcta
+1. Abre **http://127.0.0.1:3000** y pulsa **Crear cuenta nueva**.
+2. Si la confirmación local está habilitada, abre **http://127.0.0.1:54324**, selecciona el correo en Mailpit y sigue el enlace. Si el alta inicia sesión directamente, puedes abrir la oficina de inmediato.
+3. Inicia sesión y agrega el primer vehículo. La flota de una oficina nueva empieza vacía.
+4. Recarga o vuelve a iniciar sesión para recuperar tus registros de la misma base.
 
-Abre PowerShell en la carpeta donde quieras guardar el proyecto y ejecuta:
+Para volver otro día, abre Docker Desktop y ejecuta `npm.cmd run db:local` y `npm.cmd run dev`. La base local guarda los registros en volúmenes de Docker. Detén Vite con `Ctrl+C`. Para apagar Supabase conservando los volúmenes, ejecuta `npx.cmd --yes supabase@3.4.0 stop`.
 
-```powershell
-git clone --branch codex/segunda-revision-rentaautos --single-branch https://github.com/AXXELYSS/rentaautos-sistema.git rentaautos-segunda-revision
-cd rentaautos-segunda-revision
-npm ci
-```
+## Conectar Supabase alojado
 
-`npm ci` instala las versiones de las dependencias registradas en el proyecto. Solo debes ejecutarlo en la primera instalación o cuando cambien las dependencias.
-
-## 3. Elegir cómo utilizarlo
-
-### Opción A: probar la demo
-
-No necesitas configurar claves para explorar la demo:
-
-```powershell
-npm run dev
-```
-
-Abre **http://127.0.0.1:3000** en el navegador. Mantén la terminal abierta mientras usas el sistema.
-
-La demo tiene vehículos y reservas de ejemplo. Puedes editar reservas, registrar entregas, devoluciones y pagos, y generar comprobantes. **Sus cambios son temporales y se pierden al recargar la página.**
-
-### Opción B: guardar datos reales en Supabase
-
-Detén primero el servidor con `Ctrl + C` si está ejecutándose.
-
-Si todavía no existe `.env.local`, créalo desde el ejemplo:
-
-```powershell
-Copy-Item .env.example .env.local
-notepad .env.local
-```
-
-Conserva la URL y sustituye el texto de ejemplo por la **clave pública del proyecto**, proporcionada por su responsable:
+Para una oficina accesible desde otros equipos, el responsable del proyecto Supabase facilita la URL y la **clave pública**. Copia `.env.example` a `.env.local` y completa ambas variables.
 
 ```dotenv
-VITE_SUPABASE_URL=https://qexbfirzwpkmekdwmleo.supabase.co
+VITE_SUPABASE_URL=https://TU-PROYECTO.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=PEGA_AQUI_LA_CLAVE_PUBLICA
 ```
 
-Guarda el archivo y ejecuta:
+Aplica las migraciones de `supabase/migrations/` en orden si el proyecto es nuevo. En **Authentication → URL Configuration**, configura la URL del frontend y las redirecciones exactas para confirmación y recuperación. Compila con `npm.cmd run build` y sirve `dist/client` con HTTPS. Reproduce en el hosting las cabeceras definidas en `vite.config.js`, con el origen de tu instancia de Supabase en `connect-src`. Usa `npm.cmd start` para revisar la compilación en el equipo de desarrollo.
 
-```powershell
-npm run dev
-```
+Los archivos `.env.local` se excluyen del repositorio. Las claves `service_role`, las claves secretas y la contraseña de la base deben permanecer en el entorno del responsable. Separar una oficina por cuenta es el alcance de esta versión.
 
-En el navegador:
+## Operar la oficina
 
-1. Abre **http://127.0.0.1:3000**.
-2. Pulsa **Conectar mi oficina**.
-3. Crea una cuenta o inicia sesión si ya tienes una.
-4. Si se solicita, confirma tu correo y después inicia sesión.
-5. Agrega tus vehículos o pulsa **Cargar vehículos de ejemplo**.
-
-Al iniciar sesión, los datos se guardan en Supabase y se conservan después de recargar. Cada cuenta tiene su propia oficina independiente; la demo no se importa automáticamente.
-
-El proyecto compartido de Supabase ya tiene las tablas y las migraciones aplicadas. Para usarlo no necesitas configurar un servidor MCP ni volver a ejecutar los archivos SQL.
-
-`.env.local` está excluido de Git. No lo subas al repositorio. El frontend utiliza la clave pública; no coloques claves secretas ni `service_role` en ese archivo.
-
-## 4. Qué ejecutar cada vez
-
-Después de la primera instalación, abre PowerShell dentro de `rentaautos-segunda-revision` y ejecuta:
-
-```powershell
-npm run dev
-```
-
-Para apagar el sistema, vuelve a esa terminal y pulsa `Ctrl + C`.
-
-Si quieres revisar una compilación lista para servir localmente, utiliza esta alternativa:
-
-```powershell
-npm run build
-npm start
-```
-
-Utiliza una alternativa a la vez. `npm start` necesita que antes se haya ejecutado `npm run build`; es una vista previa local, no una publicación en Internet.
-
-## 5. Uso básico
-
-| Quiero… | Dónde hacerlo |
+| Necesidad | Acción |
 | --- | --- |
-| Agregar un vehículo | Mi flota → Agregar vehículo |
-| Cambiar tarifa o datos del auto | Mi flota → Editar |
-| Crear una reserva | Nueva reserva → vehículo, fechas y cliente → Crear reserva |
-| Editar una reserva | Reservas → Ver detalle → Editar reserva, antes de entregar el vehículo |
-| Registrar la salida | Ver detalle → Registrar entrega → kilometraje, combustible y observaciones |
-| Registrar el retorno | Ver detalle → Registrar devolución; al guardar se finaliza el alquiler |
-| Registrar un adelanto o pago | Ver detalle → Pagos → importe, fecha y método → Guardar pago |
-| Registrar dinero devuelto al cliente | Ver detalle → Pagos → Movimiento: Reembolso al cliente |
-| Imprimir la reserva | Ver detalle → Comprobante → Imprimir comprobante |
-| Guardar el comprobante en PDF | En la ventana de impresión, elige Guardar como PDF |
-| Revisar devoluciones de hoy o atrasadas | Resumen → Devoluciones pendientes |
-| Descargar un listado | Flota, Reservas o Clientes → Exportar CSV |
+| Preparar la flota | **Mi flota → Agregar vehículo**. Registra placa, tarifa y odómetro. |
+| Confirmar disponibilidad y precio | **Nueva reserva**. Elige fechas, vehículo y cliente con DNI de ocho dígitos. |
+| Corregir una reserva | **Ver detalle → Editar reserva** antes de registrar la entrega. |
+| Registrar salida y retorno | **Ver detalle → Entrega y devolución**. Registra kilometraje, combustible y observaciones. |
+| Dar seguimiento al saldo | Pulsa **Por cobrar** en el resumen. Abre una reserva y usa **Pagos**. |
+| Cancelar con adelanto | Cancela antes de entregar y registra el reembolso en el detalle. |
+| Emitir el comprobante | **Ver detalle → Comprobante → Imprimir comprobante**. El navegador permite guardar en PDF. |
+| Recuperar acceso | **Olvidé mi contraseña** en la pantalla de inicio de sesión. |
+| Volver a consultar el servidor | Botón **Actualizar datos**. Si falla, el aviso indica la última actualización válida. |
 
-El DNI debe tener ocho dígitos. El precio se calcula en soles por la diferencia de días. Las fechas de recojo y devolución están incluidas en la ocupación: dos reservas del mismo auto no pueden compartir esos días.
+El registro del pago refleja dinero que el operador ya recibió mediante el método elegido. El comprobante de reserva resume el alquiler y sus pagos.
 
-## 6. Descargar actualizaciones
-
-Con el servidor detenido y sin cambios locales pendientes, ejecuta dentro de la carpeta del proyecto:
+## Repetir pruebas
 
 ```powershell
-git pull --ff-only
-npm ci
-npm run dev
+npm.cmd run check
+npm.cmd test
+npm.cmd run test:office
+npm.cmd run test:sql
+npm.cmd run test:perf
+npm.cmd run build
+npm.cmd run test:zap
+npm.cmd audit --json
 ```
 
-Si Git avisa que tienes cambios locales, consérvalos antes de actualizar; no necesitas borrar la carpeta ni tu archivo `.env.local`.
+`test:office`, `test:sql` y `test:perf` utilizan la base local. `test:zap` revisa la vista previa local en Docker. Los puertos 3101, 3102 y 3103 se reservan para ejecución de pruebas. Los comandos de Playwright escriben en `test-results/`. k6 y ZAP guardan sus reportes en `docs/final/evidencias/`.
 
-## 7. Comprobaciones opcionales
+Para practicar con ejemplos desechables, usa `npm.cmd run dev:demo`. La aplicación habitual es la oficina autenticada, con `npm.cmd run dev`.
 
-```powershell
-npm run check
-npm run build
-npm test
-```
+## Problemas comunes
 
-- `check`: revisa los tipos de TypeScript.
-- `build`: genera la aplicación compilada.
-- `test`: ejecuta las pruebas del navegador; la configuración local utiliza Microsoft Edge y requiere que esté instalado.
-
-La prueba de conexión real a Supabase se omite si no hay configuración en `.env.local`. Las pruebas de interfaz utilizan la demo para no modificar tus datos reales.
-
-## 8. Problemas comunes
-
-| Problema | Solución |
-| --- | --- |
-| `node` o `npm` no se reconoce | Instala Node.js y vuelve a abrir PowerShell. |
-| PowerShell bloquea `npm.ps1` | Utiliza `npm.cmd` en lugar de `npm`, por ejemplo `npm.cmd ci` y `npm.cmd run dev`. |
-| No encuentra `package.json` | Entra con `cd` en la carpeta que contiene `package.json` antes de ejecutar npm. |
-| El puerto 3000 está ocupado | Detén la otra instancia del sistema con `Ctrl + C`. Si Vite anuncia otro puerto, abre la dirección que indica la terminal. |
-| No aparece la versión nueva | Confirma que descargaste `codex/segunda-revision-rentaautos`, no la rama `main` de Laravel. |
-| Los datos desaparecen al recargar | Estás en la demo. Configura Supabase e inicia sesión desde Conectar mi oficina. |
-| No conecta a Supabase | Revisa la URL, la clave pública y tu conexión. Reinicia `npm run dev` después de cambiar `.env.local`. |
-| No permite iniciar sesión tras registrarte | Comprueba si recibiste un correo de confirmación y confírmalo. |
-| No deja editar una reserva | Solo se pueden editar reservas activas que todavía no tienen entrega registrada. |
-
-La dirección `127.0.0.1` solo funciona en el equipo que ejecuta el sistema. Para utilizarlo desde otro equipo, sigue esta instalación allí. Para compartir un único enlace público hace falta publicar el frontend en un servicio de hosting.
-
-Más detalles de las funciones y pruebas: [Segunda revisión](docs/SEGUNDA-REVISION.md).
+- **Docker aún no responde.** Abre Docker Desktop, espera a que arranque el motor y repite `npm.cmd run db:local`.
+- **Falta configuración.** Comprueba que `.env.local` esté al lado de `package.json`. Reinicia Vite después de editarlo.
+- **El puerto 3000 está ocupado.** Detén la otra instancia. Usa la URL permitida en Authentication para los enlaces de correo.
+- **El correo local no aparece.** Revisa Mailpit en el puerto 54324 y verifica el correo de destino. En Supabase alojado, revisa la configuración de correo del proyecto.

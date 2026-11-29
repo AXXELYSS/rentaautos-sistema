@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import {
   ArrowLeft,
@@ -6,12 +6,10 @@ import {
   CalendarDays,
   CarFront,
   Check,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleHelp,
   LayoutDashboard,
-  LogIn,
   LogOut,
   Menu,
   Plus,
@@ -33,6 +31,7 @@ import {
   type Reservation,
   type InspectionInput,
   type PaymentInput,
+  type Payment,
   paymentSummary,
   returnAlerts,
   isDelivered,
@@ -52,7 +51,7 @@ import { bookingErrors, carErrors } from './validation';
 import { Receipt } from './components/Receipt';
 import { Brand, Status, Dialog, Tabs, Toolbar } from './components/ui';
 import { CarTable, Timeline } from './components/Fleet';
-import { BookingForm, CarForm, ReservationDetail, AuthForm } from './components/Forms';
+import { BookingForm, CarForm, ReservationDetail } from './components/Forms';
 import { exportCsv } from './export';
 
 type View = 'resumen' | 'flota' | 'reservas' | 'clientes';
@@ -61,7 +60,6 @@ type Modal =
   | { type: 'car'; car?: Car }
   | { type: 'detail'; reservation: Reservation }
   | { type: 'receipt'; reservation: Reservation }
-  | { type: 'auth' }
   | { type: 'help' };
 const labels: Record<string, string> = {
   disponible: 'Disponible',
@@ -77,15 +75,18 @@ const navigation = [
   { id: 'reservas', label: 'Reservas', icon: CalendarDays },
   { id: 'clientes', label: 'Clientes', icon: Users },
 ] as const;
-export default function App() {
+export default function App({ session }: { session: Session | null }) {
   const [view, setView] = useState<View>(() => {
     const path = location.hash.slice(1);
     return navigation.some((n) => n.id === path) ? (path as View) : 'resumen';
   });
-  const [session, setSession] = useState<Session | null>(null);
-  const [authReady, setAuthReady] = useState(false);
-  const [data, setData] = useState<Snapshot>(demoData);
-  const [loading, setLoading] = useState(false);
+  const [data, setData] = useState<Snapshot>(() =>
+    session ? { autos: [], reservas: [], pagos: [], inspecciones: [] } : demoData(),
+  );
+  const [loading, setLoading] = useState(Boolean(session));
+  const [loadedAt, setLoadedAt] = useState<Date>();
+  const request = useRef<AbortController | null>(null);
+  const mutation = useRef(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [modal, setModal] = useState<Modal | null>(null);
@@ -95,42 +96,36 @@ export default function App() {
   const [week, setWeek] = useState(today);
   const [busy, setBusy] = useState(false);
   const demo = !session;
-  useEffect(() => {
-    if (!supabase) {
-      setAuthReady(true);
-      return;
+  const balances = useMemo(() => {
+    const history = new Map<string, Payment[]>();
+    for (const payment of data.pagos) {
+      const list = history.get(payment.reserva_id);
+      if (list) list.push(payment);
+      else history.set(payment.reserva_id, [payment]);
     }
-    void supabase.auth.getSession().then(({ data, error }) => {
-      if (error) setError(readableError(error));
-      setSession(data.session);
-      setAuthReady(true);
-    });
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, next) => {
-      setSession(next);
-      setAuthReady(true);
-    });
-    return () => subscription.unsubscribe();
-  }, []);
+    return new Map(data.reservas.map((r) => [r.id, paymentSummary(r, history.get(r.id) ?? [])]));
+  }, [data.pagos, data.reservas]);
   const refresh = useCallback(async () => {
-    if (!session) return;
+    request.current?.abort();
+    const next = new AbortController();
+    request.current = next;
     setLoading(true);
     setError('');
     try {
-      setData(await loadSnapshot());
+      const snapshot = await loadSnapshot(next.signal);
+      if (next.signal.aborted) return;
+      setData(snapshot);
+      setLoadedAt(new Date());
     } catch (err) {
-      setError(readableError(err));
+      if (!next.signal.aborted) setError(readableError(err));
     } finally {
-      setLoading(false);
+      if (!next.signal.aborted) setLoading(false);
     }
-  }, [session]);
+  }, []);
   useEffect(() => {
-    if (session) {
-      setData({ autos: [], reservas: [], pagos: [], inspecciones: [] });
-      void refresh();
-    } else if (authReady) setData(demoData());
-  }, [session?.user.id, authReady, refresh]);
+    if (!demo) void refresh();
+    return () => request.current?.abort();
+  }, [demo, refresh]);
   useEffect(() => {
     const handler = () => {
       const next = location.hash.slice(1);
@@ -149,14 +144,16 @@ export default function App() {
       return () => clearTimeout(timer);
     }
   }, [notice]);
-  function navigate(next: View) {
+  function navigate(next: View, nextFilter = 'todos') {
     setView(next);
     if (location.hash !== `#${next}`) history.pushState(null, '', `#${next}`);
     setSearch('');
-    setFilter('todos');
+    setFilter(nextFilter);
     setMenu(false);
   }
   async function mutate(action: () => Promise<void>, message: string, close = true) {
+    if (mutation.current) return;
+    mutation.current = true;
     setBusy(true);
     try {
       await action();
@@ -166,6 +163,7 @@ export default function App() {
     } catch (err) {
       throw new Error(readableError(err));
     } finally {
+      mutation.current = false;
       setBusy(false);
     }
   }
@@ -221,8 +219,9 @@ export default function App() {
           const query = id
             ? supabase!.from('rental_autos').update(car).eq('id', id)
             : supabase!.from('rental_autos').insert(car);
-          const { error } = await query;
+          const { error, data: saved } = await query.select('id').maybeSingle();
           if (error) throw error;
+          if (!saved) throw Error('El vehículo ya no está disponible. Actualiza tu flota.');
           return;
         }
         if (data.autos.some((c) => c.placa === car.placa && c.id !== id))
@@ -302,21 +301,6 @@ export default function App() {
       false,
     );
   }
-  async function initialize() {
-    setBusy(true);
-    setError('');
-    try {
-      const cars = demoData().autos.map(({ id, ...car }) => car);
-      const { error } = await supabase!.from('rental_autos').insert(cars);
-      if (error) throw error;
-      await refresh();
-      setNotice('Se cargaron los cuatro vehículos de ejemplo.');
-    } catch (err) {
-      setError(readableError(err));
-    } finally {
-      setBusy(false);
-    }
-  }
   const active = data.reservas.filter((r) => r.estado === 'activa');
   const available = data.autos.filter(
     (c) => carState(c, data.reservas, today(), data.inspecciones) === 'disponible',
@@ -338,7 +322,9 @@ export default function App() {
         matches(
           `${r.cliente_nombre} ${r.cliente_dni} ${car?.placa} ${car?.marca} ${car?.modelo}`,
         ) &&
-        (filter === 'todos' || r.estado === filter)
+        (filter === 'todos' ||
+          r.estado === filter ||
+          (filter === 'saldo' && balances.get(r.id)!.pending > 0))
       );
     })
     .sort((a, b) => b.fecha_inicio.localeCompare(a.fecha_inicio));
@@ -360,10 +346,7 @@ export default function App() {
       0,
     ) / 100;
   const pending =
-    data.reservas.reduce(
-      (sum, r) => sum + Math.round(paymentSummary(r, data.pagos).pending * 100),
-      0,
-    ) / 100;
+    data.reservas.reduce((sum, r) => sum + Math.round(balances.get(r.id)!.pending * 100), 0) / 100;
   const upcoming = active
     .flatMap((r) => [
       ...(!isDelivered(r.id, data.inspecciones)
@@ -396,7 +379,6 @@ export default function App() {
             <strong>Mi oficina</strong>
             <small>Gestión de alquileres</small>
           </div>
-          <ChevronDown size={14} />
         </div>
         <span className="nav-group-label">Operaciones</span>
         <nav>
@@ -433,19 +415,20 @@ export default function App() {
               <strong>{session ? 'Mi cuenta' : 'Espacio de prueba'}</strong>
               <small>{session?.user.email || 'Explora el sistema'}</small>
             </div>
-            <button
-              className="icon-button"
-              aria-label={session ? 'Cerrar sesión' : 'Iniciar sesión'}
-              onClick={() => {
-                if (session)
-                  void supabase!.auth.signOut().then(({ error }) => {
+            {session && (
+              <button
+                className="icon-button"
+                aria-label="Cerrar sesión"
+                disabled={busy}
+                onClick={() => {
+                  void supabase!.auth.signOut({ scope: 'local' }).then(({ error }) => {
                     if (error) setError(readableError(error));
                   });
-                else setModal({ type: 'auth' });
-              }}
-            >
-              {session ? <LogOut size={16} /> : <LogIn size={16} />}
-            </button>
+                }}
+              >
+                <LogOut size={16} />
+              </button>
+            )}
           </div>
         </div>
       </aside>
@@ -467,8 +450,24 @@ export default function App() {
             <strong>{navigation.find((n) => n.id === view)?.label}</strong>
           </div>
           <div className="connection">
-            <i className={session ? 'online' : ''} />
-            {session ? 'Supabase conectado' : 'Modo de prueba'}
+            <i className={session && loadedAt && !error ? 'online' : ''} />
+            {demo
+              ? 'Entorno de práctica'
+              : error
+                ? 'Requiere atención'
+                : loading
+                  ? 'Actualizando…'
+                  : 'Oficina conectada'}
+            {session && (
+              <button
+                className="icon-button sync-button"
+                aria-label="Actualizar datos"
+                disabled={loading || busy}
+                onClick={() => void refresh()}
+              >
+                <RefreshCw size={15} />
+              </button>
+            )}
             <span className="topbar-date">
               {new Intl.DateTimeFormat('es-PE', {
                 day: 'numeric',
@@ -485,7 +484,9 @@ export default function App() {
               <h1>{titles[view]}</h1>
               <p>
                 {view === 'resumen'
-                  ? `${available} de ${data.autos.length} vehículos disponibles hoy. Tu próxima salida, bajo control.`
+                  ? !demo && !loadedAt
+                    ? 'Disponibilidad y movimientos de tu oficina.'
+                    : `${available} de ${data.autos.length} vehículos disponibles hoy.`
                   : view === 'flota'
                     ? 'Cada vehículo, su tarifa y su disponibilidad.'
                     : view === 'reservas'
@@ -495,10 +496,17 @@ export default function App() {
             </div>
             <button
               className="button primary"
-              onClick={() => setModal(view === 'flota' ? { type: 'car' } : { type: 'booking' })}
+              disabled={!demo && !loadedAt}
+              onClick={() =>
+                setModal(
+                  view === 'flota' || data.autos.length === 0
+                    ? { type: 'car' }
+                    : { type: 'booking' },
+                )
+              }
             >
               <Plus size={17} />
-              {view === 'flota' ? 'Agregar vehículo' : 'Nueva reserva'}
+              {view === 'flota' || data.autos.length === 0 ? 'Agregar vehículo' : 'Nueva reserva'}
             </button>
           </div>
           {demo && (
@@ -507,483 +515,492 @@ export default function App() {
                 <span className="demo-tag">Demo</span>
                 <span>Prueba con datos de ejemplo. Los cambios se reinician al recargar.</span>
               </div>
-              <button onClick={() => setModal({ type: 'auth' })}>
-                Conectar mi oficina
-                <ArrowRight size={15} />
-              </button>
             </div>
           )}
           {error && (
             <div className="error-notice" role="alert">
               <span>{error}</span>
-              <button onClick={() => void refresh()}>Reintentar</button>
+              {loadedAt && (
+                <span>
+                  Última actualización{' '}
+                  {loadedAt.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' })}
+                </span>
+              )}
+              {!demo && <button onClick={() => void refresh()}>Reintentar</button>}
             </div>
           )}
-          {!authReady || loading ? (
+          {loading && !loadedAt ? (
             <div className="loading-state" role="status">
               <RefreshCw size={20} />
               Cargando tu oficina…
             </div>
           ) : (
-            <>
-              {session && data.autos.length === 0 && (
-                <div className="onboarding">
-                  <CarFront size={28} />
-                  <h2>Tu flota comienza aquí</h2>
-                  <p>
-                    Agrega tu primer vehículo o carga los cuatro autos de ejemplo para conocer el
-                    sistema.
-                  </p>
-                  <button className="button" disabled={busy} onClick={() => void initialize()}>
-                    Cargar vehículos de ejemplo
-                  </button>
-                </div>
-              )}
-              {view === 'resumen' && (
-                <>
-                  <div className="metrics">
-                    <div>
-                      <span>Disponibles hoy</span>
-                      <strong>
-                        {available}
-                        <small> / {data.autos.length}</small>
-                      </strong>
-                      <span className="metric-note">
-                        <i className="data-dot" />
-                        Listos para salir
-                      </span>
-                    </div>
-                    <div>
-                      <span>En alquiler hoy</span>
-                      <strong>{rented}</strong>
-                      <span className="metric-note">Vehículos en circulación</span>
-                    </div>
-                    <div>
-                      <span>Reservas activas</span>
-                      <strong>{active.length}</strong>
-                      <span className="metric-note">En curso y por entregar</span>
-                    </div>
-                    <div>
-                      <span>Importe reservado</span>
-                      <strong className="money-metric">
-                        {money(active.reduce((s, r) => s + r.total, 0))}
-                      </strong>
-                      <span className="metric-note">Total de reservas activas</span>
-                    </div>
+            (demo || loadedAt) && (
+              <>
+                {session && data.autos.length === 0 && (
+                  <div className="onboarding">
+                    <CarFront size={28} />
+                    <h2>Tu flota comienza aquí</h2>
+                    <p>
+                      Registra la placa, la tarifa diaria y el kilometraje de tu primer vehículo
+                      para empezar a reservar.
+                    </p>
                   </div>
-                  <div className="financial-summary">
-                    <span>
-                      Cobrado neto <strong>{money(received)}</strong>
-                    </span>
-                    <span>
-                      Por cobrar <strong>{money(pending)}</strong>
-                    </span>
-                  </div>
-                  <section
-                    className={`return-alerts ${alerts.some((r) => r.fecha_fin < today()) ? 'has-overdue' : ''}`}
-                    aria-label="Devoluciones pendientes"
-                  >
-                    <div>
-                      <h2>Devoluciones pendientes</h2>
-                      <p>
-                        {alerts.length
-                          ? `${alerts.length} vehículo(s) por regresar hoy o con retraso.`
-                          : 'No hay vehículos entregados con devolución pendiente para hoy.'}
-                      </p>
-                    </div>
-                    {alerts.map((r) => (
-                      <button
-                        key={r.id}
-                        onClick={() => setModal({ type: 'detail', reservation: r })}
-                      >
-                        <strong>{data.autos.find((c) => c.id === r.auto_id)?.placa}</strong>
-                        <span>
-                          {r.fecha_fin < today()
-                            ? `${daysBetween(r.fecha_fin, today())} día(s) de atraso`
-                            : 'Regresa hoy'}
-                        </span>
-                        <ChevronRight size={15} />
-                      </button>
-                    ))}
-                  </section>
-                  <section className="panel calendar-panel">
-                    <div className="section-heading">
+                )}
+                {view === 'resumen' && (
+                  <>
+                    <div className="metrics">
                       <div>
-                        <h2>Disponibilidad de la flota</h2>
-                        <p>Planifica los próximos siete días por matrícula.</p>
-                      </div>
-                      <div className="date-controls">
-                        <span>
-                          {shortDate(week)} — {shortDate(addDays(week, 6))}
+                        <span>Disponibles hoy</span>
+                        <strong>
+                          {available}
+                          <small> / {data.autos.length}</small>
+                        </strong>
+                        <span className="metric-note">
+                          <i className="data-dot" />
+                          Listos para salir
                         </span>
-                        <button
-                          className="icon-button"
-                          aria-label="Semana anterior"
-                          onClick={() => setWeek(addDays(week, -7))}
-                        >
-                          <ChevronLeft size={17} />
-                        </button>
-                        <button className="button small" onClick={() => setWeek(today())}>
-                          Hoy
-                        </button>
-                        <button
-                          className="icon-button"
-                          aria-label="Semana siguiente"
-                          onClick={() => setWeek(addDays(week, 7))}
-                        >
-                          <ChevronRight size={17} />
-                        </button>
+                      </div>
+                      <div>
+                        <span>En alquiler hoy</span>
+                        <strong>{rented}</strong>
+                        <span className="metric-note">Vehículos en circulación</span>
+                      </div>
+                      <div>
+                        <span>Reservas activas</span>
+                        <strong>{active.length}</strong>
+                        <span className="metric-note">En curso y por entregar</span>
+                      </div>
+                      <div>
+                        <span>Importe reservado</span>
+                        <strong className="money-metric">
+                          {money(active.reduce((s, r) => s + r.total, 0))}
+                        </strong>
+                        <span className="metric-note">Total de reservas activas</span>
                       </div>
                     </div>
-                    <Timeline
-                      data={data}
-                      start={week}
-                      onSelect={(r) => setModal({ type: 'detail', reservation: r })}
-                    />
-                    <div className="calendar-footer">
+                    <div className="financial-summary">
                       <span>
-                        <i className="legend booked" />
-                        Reserva activa
+                        Cobrado neto <strong>{money(received)}</strong>
                       </span>
-                      <span>
-                        <i className="legend maintenance" />
-                        Mantenimiento
-                      </span>
-                      <span className="calendar-note">
-                        Recojo y devolución incluidos en la ocupación
-                      </span>
+                      <button
+                        className="text-button pending-link"
+                        onClick={() => navigate('reservas', 'saldo')}
+                      >
+                        Por cobrar <strong>{money(pending)}</strong> <ArrowRight size={14} />
+                      </button>
                     </div>
-                  </section>
-                  <div className="overview-grid">
-                    <section className="panel">
+                    <section
+                      className={`return-alerts ${alerts.some((r) => r.fecha_fin < today()) ? 'has-overdue' : ''}`}
+                      aria-label="Devoluciones pendientes"
+                    >
+                      <div>
+                        <h2>Devoluciones pendientes</h2>
+                        <p>
+                          {alerts.length
+                            ? `${alerts.length} vehículo(s) por regresar hoy o con retraso.`
+                            : 'No hay vehículos entregados con devolución pendiente para hoy.'}
+                        </p>
+                      </div>
+                      {alerts.map((r) => (
+                        <button
+                          key={r.id}
+                          onClick={() => setModal({ type: 'detail', reservation: r })}
+                        >
+                          <strong>{data.autos.find((c) => c.id === r.auto_id)?.placa}</strong>
+                          <span>
+                            {r.fecha_fin < today()
+                              ? `${daysBetween(r.fecha_fin, today())} día(s) de atraso`
+                              : 'Regresa hoy'}
+                          </span>
+                          <ChevronRight size={15} />
+                        </button>
+                      ))}
+                    </section>
+                    <section className="panel calendar-panel">
                       <div className="section-heading">
-                        <h2>Próximos movimientos</h2>
-                        <button className="text-button" onClick={() => navigate('reservas')}>
-                          Ver reservas
-                          <ArrowRight size={15} />
-                        </button>
+                        <div>
+                          <h2>Disponibilidad de la flota</h2>
+                          <p>Planifica los próximos siete días por matrícula.</p>
+                        </div>
+                        <div className="date-controls">
+                          <span>
+                            {shortDate(week)} — {shortDate(addDays(week, 6))}
+                          </span>
+                          <button
+                            className="icon-button"
+                            aria-label="Semana anterior"
+                            onClick={() => setWeek(addDays(week, -7))}
+                          >
+                            <ChevronLeft size={17} />
+                          </button>
+                          <button className="button small" onClick={() => setWeek(today())}>
+                            Hoy
+                          </button>
+                          <button
+                            className="icon-button"
+                            aria-label="Semana siguiente"
+                            onClick={() => setWeek(addDays(week, 7))}
+                          >
+                            <ChevronRight size={17} />
+                          </button>
+                        </div>
                       </div>
-                      <div className="movements">
-                        {upcoming.length ? (
-                          upcoming.map((e) => {
-                            const car = data.autos.find((c) => c.id === e.r.auto_id)!;
-                            return (
-                              <button
-                                key={e.r.id + e.type}
-                                className="movement"
-                                onClick={() => setModal({ type: 'detail', reservation: e.r })}
-                              >
-                                <span
-                                  className={`movement-icon ${e.type === 'Recojo' ? 'out' : ''}`}
+                      <Timeline
+                        data={data}
+                        start={week}
+                        onSelect={(r) => setModal({ type: 'detail', reservation: r })}
+                      />
+                      <div className="calendar-footer">
+                        <span>
+                          <i className="legend booked" />
+                          Reserva activa
+                        </span>
+                        <span>
+                          <i className="legend maintenance" />
+                          Mantenimiento
+                        </span>
+                        <span className="calendar-note">
+                          Recojo y devolución incluidos en la ocupación
+                        </span>
+                      </div>
+                    </section>
+                    <div className="overview-grid">
+                      <section className="panel">
+                        <div className="section-heading">
+                          <h2>Próximos movimientos</h2>
+                          <button className="text-button" onClick={() => navigate('reservas')}>
+                            Ver reservas
+                            <ArrowRight size={15} />
+                          </button>
+                        </div>
+                        <div className="movements">
+                          {upcoming.length ? (
+                            upcoming.map((e) => {
+                              const car = data.autos.find((c) => c.id === e.r.auto_id)!;
+                              return (
+                                <button
+                                  key={e.r.id + e.type}
+                                  className="movement"
+                                  onClick={() => setModal({ type: 'detail', reservation: e.r })}
                                 >
-                                  {e.type === 'Recojo' ? (
-                                    <ArrowRight size={17} />
-                                  ) : (
-                                    <ArrowLeft size={17} />
-                                  )}
-                                </span>
-                                <span>
-                                  <strong>{e.r.cliente_nombre}</strong>
-                                  <small>
-                                    {car.marca} {car.modelo} · {car.placa}
-                                  </small>
-                                </span>
-                                <span className="movement-date">
-                                  <strong>{e.date === today() ? 'Hoy' : shortDate(e.date)}</strong>
-                                  <small>{e.type}</small>
-                                </span>
-                                <ChevronRight size={15} />
+                                  <span
+                                    className={`movement-icon ${e.type === 'Recojo' ? 'out' : ''}`}
+                                  >
+                                    {e.type === 'Recojo' ? (
+                                      <ArrowRight size={17} />
+                                    ) : (
+                                      <ArrowLeft size={17} />
+                                    )}
+                                  </span>
+                                  <span>
+                                    <strong>{e.r.cliente_nombre}</strong>
+                                    <small>
+                                      {car.marca} {car.modelo} · {car.placa}
+                                    </small>
+                                  </span>
+                                  <span className="movement-date">
+                                    <strong>
+                                      {e.date === today() ? 'Hoy' : shortDate(e.date)}
+                                    </strong>
+                                    <small>{e.type}</small>
+                                  </span>
+                                  <ChevronRight size={15} />
+                                </button>
+                              );
+                            })
+                          ) : (
+                            <div className="empty-state">
+                              No hay recojos ni devoluciones pendientes.
+                              <button
+                                className="text-button"
+                                onClick={() => setModal({ type: 'booking' })}
+                              >
+                                Crear una reserva
                               </button>
-                            );
-                          })
-                        ) : (
-                          <div className="empty-state">
-                            No hay recojos ni devoluciones pendientes.
+                            </div>
+                          )}
+                        </div>
+                      </section>
+                      <section className="panel fleet-health">
+                        <div className="section-heading">
+                          <h2>Estado de la flota</h2>
+                          <button className="text-button" onClick={() => navigate('flota')}>
+                            Ver flota
+                            <ArrowRight size={15} />
+                          </button>
+                        </div>
+                        <div
+                          className="fleet-distribution"
+                          aria-label={`${available} disponibles, ${rented} en alquiler, ${maintenance.length} en mantenimiento`}
+                        >
+                          {data.autos.map((c) => (
+                            <span
+                              key={c.id}
+                              className={carState(c, data.reservas, today(), data.inspecciones)}
+                              title={`${c.placa}: ${labels[carState(c, data.reservas, today(), data.inspecciones)]}`}
+                            />
+                          ))}
+                        </div>
+                        <div className="health-counts">
+                          <span>
+                            <i className="data-dot" />
+                            Disponibles<strong>{available}</strong>
+                          </span>
+                          <span>
+                            <i className="data-dot neutral" />
+                            En alquiler<strong>{rented}</strong>
+                          </span>
+                          <span>
+                            <i className="data-dot amber" />
+                            Mantenimiento<strong>{maintenance.length}</strong>
+                          </span>
+                        </div>
+                        {maintenance.length > 0 && (
+                          <div className="maintenance-note">
+                            <Wrench size={17} />
+                            <div>
+                              <strong>
+                                {maintenance.map((c) => c.placa).join(', ')} en taller
+                              </strong>
+                              <p>Fuera de disponibilidad hasta su habilitación.</p>
+                            </div>
                             <button
-                              className="text-button"
-                              onClick={() => setModal({ type: 'booking' })}
+                              className="icon-button"
+                              aria-label="Revisar vehículo en mantenimiento"
+                              onClick={() => setModal({ type: 'car', car: maintenance[0] })}
                             >
-                              Crear una reserva
+                              <ChevronRight size={18} />
                             </button>
                           </div>
                         )}
-                      </div>
-                    </section>
-                    <section className="panel fleet-health">
-                      <div className="section-heading">
-                        <h2>Estado de la flota</h2>
-                        <button className="text-button" onClick={() => navigate('flota')}>
-                          Ver flota
-                          <ArrowRight size={15} />
-                        </button>
-                      </div>
-                      <div
-                        className="fleet-distribution"
-                        aria-label={`${available} disponibles, ${rented} en alquiler, ${maintenance.length} en mantenimiento`}
-                      >
-                        {data.autos.map((c) => (
-                          <span
-                            key={c.id}
-                            className={carState(c, data.reservas, today(), data.inspecciones)}
-                            title={`${c.placa}: ${labels[carState(c, data.reservas, today(), data.inspecciones)]}`}
-                          />
-                        ))}
-                      </div>
-                      <div className="health-counts">
-                        <span>
-                          <i className="data-dot" />
-                          Disponibles<strong>{available}</strong>
-                        </span>
-                        <span>
-                          <i className="data-dot neutral" />
-                          En alquiler<strong>{rented}</strong>
-                        </span>
-                        <span>
-                          <i className="data-dot amber" />
-                          Mantenimiento<strong>{maintenance.length}</strong>
-                        </span>
-                      </div>
-                      {maintenance.length > 0 && (
-                        <div className="maintenance-note">
-                          <Wrench size={17} />
-                          <div>
-                            <strong>{maintenance.map((c) => c.placa).join(', ')} en taller</strong>
-                            <p>Fuera de disponibilidad hasta su habilitación.</p>
-                          </div>
-                          <button
-                            className="icon-button"
-                            aria-label="Revisar vehículo en mantenimiento"
-                            onClick={() => setModal({ type: 'car', car: maintenance[0] })}
-                          >
-                            <ChevronRight size={18} />
-                          </button>
+                      </section>
+                    </div>
+                    <div className="section-heading lower-heading">
+                      <h2>Tu flota, de un vistazo</h2>
+                      <button className="text-button" onClick={() => navigate('flota')}>
+                        Gestionar vehículos
+                        <ArrowRight size={15} />
+                      </button>
+                    </div>
+                    <CarTable
+                      cars={data.autos.slice(0, 4)}
+                      reservations={data.reservas}
+                      inspections={data.inspecciones}
+                      onEdit={(car) => setModal({ type: 'car', car })}
+                      onBook={(carId) => setModal({ type: 'booking', carId })}
+                    />
+                  </>
+                )}
+                {view === 'flota' && (
+                  <>
+                    <Tabs
+                      value={filter}
+                      set={setFilter}
+                      items={['todos', 'disponible', 'alquilado', 'mantenimiento']}
+                      data={data}
+                    />
+                    <Toolbar
+                      search={search}
+                      setSearch={setSearch}
+                      placeholder="Buscar marca, modelo o placa"
+                      count={`${cars.length} vehículos`}
+                      onExport={() =>
+                        exportCsv(
+                          'flota',
+                          ['Placa', 'Marca', 'Modelo', 'Año', 'Tarifa diaria', 'Estado'],
+                          cars.map((c) => [
+                            c.placa,
+                            c.marca,
+                            c.modelo,
+                            c.anio,
+                            c.tarifa_diaria,
+                            labels[carState(c, data.reservas, today(), data.inspecciones)],
+                          ]),
+                        )
+                      }
+                    />
+                    <CarTable
+                      cars={cars}
+                      reservations={data.reservas}
+                      inspections={data.inspecciones}
+                      onEdit={(car) => setModal({ type: 'car', car })}
+                      onBook={(carId) => setModal({ type: 'booking', carId })}
+                    />
+                  </>
+                )}
+                {view === 'reservas' && (
+                  <>
+                    <Tabs
+                      value={filter}
+                      set={setFilter}
+                      items={['todos', 'activa', 'finalizada', 'cancelada', 'saldo']}
+                      outstanding={
+                        Array.from(balances.values()).filter((balance) => balance.pending > 0)
+                          .length
+                      }
+                      data={data}
+                    />
+                    <Toolbar
+                      search={search}
+                      setSearch={setSearch}
+                      placeholder="Buscar cliente, DNI o vehículo"
+                      count={`${reservations.length} reservas`}
+                      onExport={() =>
+                        exportCsv(
+                          'reservas',
+                          ['Cliente', 'DNI', 'Placa', 'Recojo', 'Devolución', 'Total', 'Estado'],
+                          reservations.map((r) => [
+                            r.cliente_nombre,
+                            r.cliente_dni,
+                            data.autos.find((c) => c.id === r.auto_id)?.placa || '',
+                            r.fecha_inicio,
+                            r.fecha_fin,
+                            r.total,
+                            labels[r.estado],
+                          ]),
+                        )
+                      }
+                    />
+                    <div className="table-wrap">
+                      <table className="reservation-table">
+                        <thead>
+                          <tr>
+                            <th>Cliente / vehículo</th>
+                            <th>Período de alquiler</th>
+                            <th>Estado</th>
+                            <th className="numeric">Total</th>
+                            <th>
+                              <span className="sr-only">Acciones</span>
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {reservations.map((r) => {
+                            const car = data.autos.find((c) => c.id === r.auto_id);
+                            return (
+                              <tr key={r.id}>
+                                <td>
+                                  <strong>{r.cliente_nombre}</strong>
+                                  <small>
+                                    {car?.marca} {car?.modelo} · {car?.placa} · DNI {r.cliente_dni}
+                                  </small>
+                                </td>
+                                <td>
+                                  <span>
+                                    {shortDate(r.fecha_inicio)} — {shortDate(r.fecha_fin)}
+                                  </span>
+                                  <small>
+                                    {daysBetween(r.fecha_inicio, r.fecha_fin)} días de alquiler
+                                  </small>
+                                </td>
+                                <td>
+                                  <Status
+                                    state={
+                                      r.estado === 'activa' && isDelivered(r.id, data.inspecciones)
+                                        ? 'en_curso'
+                                        : r.estado
+                                    }
+                                  />
+                                </td>
+                                <td className="numeric">
+                                  {money(r.total)}
+                                  <small>
+                                    {balances.get(r.id)!.label} ·{' '}
+                                    {money(
+                                      balances.get(r.id)!.refund || balances.get(r.id)!.pending,
+                                    )}{' '}
+                                    {balances.get(r.id)!.refund ? 'por devolver' : 'pendiente'}
+                                  </small>
+                                </td>
+                                <td>
+                                  <button
+                                    className="text-button"
+                                    onClick={() => setModal({ type: 'detail', reservation: r })}
+                                  >
+                                    Ver detalle
+                                    <ChevronRight size={15} />
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                      {!reservations.length && (
+                        <div className="empty-state">
+                          No hay reservas que coincidan con esta búsqueda.
                         </div>
                       )}
-                    </section>
-                  </div>
-                  <div className="section-heading lower-heading">
-                    <h2>Tu flota, de un vistazo</h2>
-                    <button className="text-button" onClick={() => navigate('flota')}>
-                      Gestionar vehículos
-                      <ArrowRight size={15} />
-                    </button>
-                  </div>
-                  <CarTable
-                    cars={data.autos.slice(0, 4)}
-                    reservations={data.reservas}
-                    inspections={data.inspecciones}
-                    onEdit={(car) => setModal({ type: 'car', car })}
-                    onBook={(carId) => setModal({ type: 'booking', carId })}
-                  />
-                </>
-              )}
-              {view === 'flota' && (
-                <>
-                  <Tabs
-                    value={filter}
-                    set={setFilter}
-                    items={['todos', 'disponible', 'alquilado', 'mantenimiento']}
-                    data={data}
-                  />
-                  <Toolbar
-                    search={search}
-                    setSearch={setSearch}
-                    placeholder="Buscar marca, modelo o placa"
-                    count={`${cars.length} vehículos`}
-                    onExport={() =>
-                      exportCsv(
-                        'flota',
-                        ['Placa', 'Marca', 'Modelo', 'Año', 'Tarifa diaria', 'Estado'],
-                        cars.map((c) => [
-                          c.placa,
-                          c.marca,
-                          c.modelo,
-                          c.anio,
-                          c.tarifa_diaria,
-                          labels[carState(c, data.reservas, today(), data.inspecciones)],
-                        ]),
-                      )
-                    }
-                  />
-                  <CarTable
-                    cars={cars}
-                    reservations={data.reservas}
-                    inspections={data.inspecciones}
-                    onEdit={(car) => setModal({ type: 'car', car })}
-                    onBook={(carId) => setModal({ type: 'booking', carId })}
-                  />
-                </>
-              )}
-              {view === 'reservas' && (
-                <>
-                  <Tabs
-                    value={filter}
-                    set={setFilter}
-                    items={['todos', 'activa', 'finalizada', 'cancelada']}
-                    data={data}
-                  />
-                  <Toolbar
-                    search={search}
-                    setSearch={setSearch}
-                    placeholder="Buscar cliente, DNI o vehículo"
-                    count={`${reservations.length} reservas`}
-                    onExport={() =>
-                      exportCsv(
-                        'reservas',
-                        ['Cliente', 'DNI', 'Placa', 'Recojo', 'Devolución', 'Total', 'Estado'],
-                        reservations.map((r) => [
-                          r.cliente_nombre,
-                          r.cliente_dni,
-                          data.autos.find((c) => c.id === r.auto_id)?.placa || '',
-                          r.fecha_inicio,
-                          r.fecha_fin,
-                          r.total,
-                          labels[r.estado],
-                        ]),
-                      )
-                    }
-                  />
-                  <div className="table-wrap">
-                    <table className="reservation-table">
-                      <thead>
-                        <tr>
-                          <th>Cliente / vehículo</th>
-                          <th>Período de alquiler</th>
-                          <th>Estado</th>
-                          <th className="numeric">Total</th>
-                          <th>
-                            <span className="sr-only">Acciones</span>
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {reservations.map((r) => {
-                          const car = data.autos.find((c) => c.id === r.auto_id);
-                          return (
-                            <tr key={r.id}>
+                    </div>
+                  </>
+                )}
+                {view === 'clientes' && (
+                  <>
+                    <Toolbar
+                      search={search}
+                      setSearch={setSearch}
+                      placeholder="Buscar nombre o DNI"
+                      count={`${clients.length} clientes`}
+                      onExport={() =>
+                        exportCsv(
+                          'clientes',
+                          ['Nombre', 'DNI', 'Reservas', 'Importe reservado'],
+                          clients.map((c) => [c.nombre, c.dni, c.records.length, c.total]),
+                        )
+                      }
+                    />
+                    <div className="table-wrap">
+                      <table className="client-table">
+                        <thead>
+                          <tr>
+                            <th>Cliente</th>
+                            <th>DNI</th>
+                            <th className="numeric">Reservas</th>
+                            <th className="numeric">Importe reservado</th>
+                            <th>Último recojo</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {clients.map((c) => (
+                            <tr key={c.dni}>
                               <td>
-                                <strong>{r.cliente_nombre}</strong>
-                                <small>
-                                  {car?.marca} {car?.modelo} · {car?.placa} · DNI {r.cliente_dni}
-                                </small>
+                                <div className="person">
+                                  <span className="avatar">
+                                    {c.nombre
+                                      .split(' ')
+                                      .map((w) => w[0])
+                                      .slice(0, 2)
+                                      .join('')}
+                                  </span>
+                                  <strong>{c.nombre}</strong>
+                                </div>
                               </td>
+                              <td>{c.dni}</td>
+                              <td className="numeric">{c.records.length}</td>
+                              <td className="numeric">{money(c.total)}</td>
                               <td>
-                                <span>
-                                  {shortDate(r.fecha_inicio)} — {shortDate(r.fecha_fin)}
-                                </span>
-                                <small>
-                                  {daysBetween(r.fecha_inicio, r.fecha_fin)} días de alquiler
-                                </small>
-                              </td>
-                              <td>
-                                <Status
-                                  state={
-                                    r.estado === 'activa' && isDelivered(r.id, data.inspecciones)
-                                      ? 'en_curso'
-                                      : r.estado
-                                  }
-                                />
-                              </td>
-                              <td className="numeric">
-                                {money(r.total)}
-                                <small>
-                                  {paymentSummary(r, data.pagos).label} ·{' '}
-                                  {money(
-                                    paymentSummary(r, data.pagos).refund ||
-                                      paymentSummary(r, data.pagos).pending,
-                                  )}{' '}
-                                  {paymentSummary(r, data.pagos).refund
-                                    ? 'por devolver'
-                                    : 'pendiente'}
-                                </small>
-                              </td>
-                              <td>
-                                <button
-                                  className="text-button"
-                                  onClick={() => setModal({ type: 'detail', reservation: r })}
-                                >
-                                  Ver detalle
-                                  <ChevronRight size={15} />
-                                </button>
+                                {shortDate(
+                                  c.records
+                                    .map((r) => r.fecha_inicio)
+                                    .sort()
+                                    .at(-1)!,
+                                )}
                               </td>
                             </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                    {!reservations.length && (
-                      <div className="empty-state">
-                        No hay reservas que coincidan con esta búsqueda.
-                      </div>
-                    )}
-                  </div>
-                </>
-              )}
-              {view === 'clientes' && (
-                <>
-                  <Toolbar
-                    search={search}
-                    setSearch={setSearch}
-                    placeholder="Buscar nombre o DNI"
-                    count={`${clients.length} clientes`}
-                    onExport={() =>
-                      exportCsv(
-                        'clientes',
-                        ['Nombre', 'DNI', 'Reservas', 'Importe reservado'],
-                        clients.map((c) => [c.nombre, c.dni, c.records.length, c.total]),
-                      )
-                    }
-                  />
-                  <div className="table-wrap">
-                    <table className="client-table">
-                      <thead>
-                        <tr>
-                          <th>Cliente</th>
-                          <th>DNI</th>
-                          <th className="numeric">Reservas</th>
-                          <th className="numeric">Importe reservado</th>
-                          <th>Último recojo</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {clients.map((c) => (
-                          <tr key={c.dni}>
-                            <td>
-                              <div className="person">
-                                <span className="avatar">
-                                  {c.nombre
-                                    .split(' ')
-                                    .map((w) => w[0])
-                                    .slice(0, 2)
-                                    .join('')}
-                                </span>
-                                <strong>{c.nombre}</strong>
-                              </div>
-                            </td>
-                            <td>{c.dni}</td>
-                            <td className="numeric">{c.records.length}</td>
-                            <td className="numeric">{money(c.total)}</td>
-                            <td>
-                              {shortDate(
-                                c.records
-                                  .map((r) => r.fecha_inicio)
-                                  .sort()
-                                  .at(-1)!,
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                    {!clients.length && (
-                      <div className="empty-state">
-                        Tus clientes aparecerán aquí cuando crees sus reservas.
-                      </div>
-                    )}
-                  </div>
-                </>
-              )}
-            </>
+                          ))}
+                        </tbody>
+                      </table>
+                      {!clients.length && (
+                        <div className="empty-state">
+                          Tus clientes aparecerán aquí cuando crees sus reservas.
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
+              </>
+            )
           )}
           <footer className="page-footer">
             <span>Rentaautos · Gestión de alquileres</span>
@@ -1035,11 +1052,13 @@ export default function App() {
       {modal?.type === 'detail' &&
         (() => {
           const r = data.reservas.find((r) => r.id === modal.reservation.id) || modal.reservation;
+          const car = data.autos.find((c) => c.id === r.auto_id);
+          if (!car) return null;
           return (
             <Dialog title="Detalle de la reserva" wide onClose={() => setModal(null)}>
               <ReservationDetail
                 reservation={r}
-                car={data.autos.find((c) => c.id === r.auto_id)!}
+                car={car}
                 data={data}
                 busy={busy}
                 onEdit={() => setModal({ type: 'booking', original: r })}
@@ -1054,21 +1073,14 @@ export default function App() {
       {modal?.type === 'receipt' &&
         (() => {
           const r = data.reservas.find((r) => r.id === modal.reservation.id) || modal.reservation;
+          const car = data.autos.find((c) => c.id === r.auto_id);
+          if (!car) return null;
           return (
             <Dialog title="Comprobante de reserva" wide onClose={() => setModal(null)}>
-              <Receipt
-                reservation={r}
-                car={data.autos.find((c) => c.id === r.auto_id)!}
-                payments={data.pagos}
-              />
+              <Receipt reservation={r} car={car} payments={data.pagos} />
             </Dialog>
           );
         })()}
-      {modal?.type === 'auth' && (
-        <Dialog title="Tu oficina en Supabase" onClose={() => setModal(null)}>
-          <AuthForm onDone={() => setModal(null)} />
-        </Dialog>
-      )}
       {modal?.type === 'help' && (
         <Dialog title="Alquileres, bajo control" onClose={() => setModal(null)}>
           <div className="help-content">
@@ -1096,7 +1108,7 @@ export default function App() {
             <p>
               {session
                 ? 'Tus datos se guardan en Supabase y están separados de otras cuentas.'
-                : 'Estás en una demo temporal. Conecta tu oficina para guardar tus datos en Supabase.'}
+                : 'Este entorno usa datos de ejemplo. Los cambios se reinician al recargar.'}
             </p>
           </div>
         </Dialog>
