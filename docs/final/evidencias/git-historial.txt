@@ -1,0 +1,48 @@
+0e35066  2026-11-29  feat: operar Rentaautos con Supabase y verificar el flujo de alquiler
+7e405e0  2026-10-27  docs: agregar guía de instalación y uso en Windows
+4370aea  2026-10-27  feat: segunda revisión de alquileres con React y Supabase
+2069270  2026-10-06  Add files via upload
+79a90ce  2026-10-06  Merge pull request #9 from AXXELYSS/develop
+fd00adb  2026-10-06  Merge pull request #8 from AXXELYSS/fix/solapamiento-reservas
+afcf9a1  2026-10-06  test: verificar calculo de alquiler sin base de datos
+40cf5c1  2026-10-06  fix: detectar reservas contenidas y agregar prueba de regresion
+10a3bf4  2026-10-06  docs: agregar informe de evaluacion parcial EP
+9e237d3  2026-10-06  Merge pull request #7 from AXXELYSS/develop
+cfc3737  2026-10-06  Merge branch 'main' into develop
+e1d59f2  2026-10-06  test: agregar pruebas de modelo para Auto y Reserva (EP)
+0e35066 feat: operar Rentaautos con Supabase y verificar el flujo de alquiler
+ .github/workflows/ci.yml              |    1 +
+ .gitignore                            |    1 +
+ GUIA_USO.md                           |  182 ++----
+ README.md                             |   94 +--
+ client/App.tsx                        | 1066 +++++++++++++++++----------------
+ client/components/BookingForm.tsx     |    2 +-
+ client/components/Forms.tsx           |  124 ++--
+ client/components/WorkspaceAccess.tsx |  131 ++++
+ client/components/ui.tsx              |   28 +-
+ client/main.tsx                       |    4 +-
+ client/styles.css                     |  147 ++++-
+ client/supabase.ts                    |  102 +++-
+ e2e/app.spec.ts                       |   23 +-
+ e2e/operations.spec.ts                |   28 +-
+ e2e/supabase.spec.ts                  |   21 -
+ package-lock.json                     |   31 +-
+ package.json                          |   16 +-
+ playwright.config.ts                  |   11 +-
+ playwright.office.config.ts           |   20 +
+ scripts/configure-local.ps1           |   22 +
+ supabase/config.toml                  |    4 +
+ supabase/tests/rental.sql             |    6 +
+ tests/domain.test.ts                  |  111 ++++
+ tests/load/quote.js                   |   41 ++
+ tests/load/run.mjs                    |   72 +++
+ tests/local-env.ps1                   |   12 +
+ tests/office/fixtures.ts              |   80 +++
+ tests/office/office.spec.ts           |  228 +++++++
+ tests/run-office.ps1                  |    7 +
+ tests/run-perf.ps1                    |    4 +
+ tests/run-sql.ps1                     |    9 +
+ tests/run-zap.mjs                     |   62 ++
+ tsconfig.json                         |    2 +-
+ vite.config.js                        |   49 +-
+ 34 files changed, 1833 insertions(+), 908 deletions(-)

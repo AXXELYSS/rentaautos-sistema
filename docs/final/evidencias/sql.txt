@@ -1,0 +1,60 @@
+
+> rentaautos@2.0.0 test:sql
+> powershell -NoProfile -File tests/run-sql.ps1
+
+Ejecutando rental.sql
+SET
+BEGIN
+              set_config              
+--------------------------------------
+ 9ffb6bfd-e3e1-4bf2-9297-819720f6daf2
+(1 row)
+
+              set_config              
+--------------------------------------
+ edee971f-326a-42f3-ad3d-5e0972bf8917
+(1 row)
+
+INSERT 0 2
+SET
+              set_config              
+--------------------------------------
+ 9ffb6bfd-e3e1-4bf2-9297-819720f6daf2
+(1 row)
+
+DO
+RESET
+                                                                       result                                                                        
+-----------------------------------------------------------------------------------------------------------------------------------------------------
+ PASS: quote, server total, inclusive overlap, immutable history, maintenance, lifecycle, cancellation, DNI, dates, RLS isolation and owner spoofing
+(1 row)
+
+ROLLBACK
+Ejecutando operations.sql
+SET
+BEGIN
+              set_config              
+--------------------------------------
+ ef4adcfe-b17b-4964-a9e2-4b0c30abf7bb
+(1 row)
+
+              set_config              
+--------------------------------------
+ 28253208-26ef-429f-942d-4bc53b894cb9
+(1 row)
+
+INSERT 0 2
+SET
+              set_config              
+--------------------------------------
+ ef4adcfe-b17b-4964-a9e2-4b0c30abf7bb
+(1 row)
+
+DO
+RESET
+                                                     result                                                     
+----------------------------------------------------------------------------------------------------------------
+ PASS: 24 operations checks (editing, agreed rates, payment limits, refunds, odometer, fuel, lifecycle and RLS)
+(1 row)
+
+ROLLBACK

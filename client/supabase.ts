@@ -12,38 +12,82 @@ import type {
 import type { Database } from './database.types';
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-export const supabase = url && key ? createClient<Database>(url, key) : null;
-export async function loadSnapshot(): Promise<Snapshot> {
+export const isDemo = import.meta.env.MODE === 'demo';
+export const supabase =
+  !isDemo &&
+  /^https?:\/\//i.test(url || '') &&
+  URL.canParse(url) &&
+  key &&
+  key !== 'tu_clave_publica_de_supabase'
+    ? createClient<Database>(url, key)
+    : null;
+export async function loadSnapshot(signal: AbortSignal): Promise<Snapshot> {
   if (!supabase) throw Error('Falta configurar la conexión a Supabase.');
-  const [cars, bookings, payments, inspections] = await Promise.all([
-    supabase
-      .from('rental_autos')
-      .select('id,placa,marca,modelo,anio,tarifa_diaria,estado,kilometraje')
-      .order('created_at'),
-    supabase
-      .from('rental_reservas')
-      .select(
-        'id,auto_id,cliente_nombre,cliente_dni,fecha_inicio,fecha_fin,total,estado,tarifa_aplicada,created_at',
-      )
-      .order('fecha_inicio', { ascending: false }),
-    supabase
-      .from('rental_pagos')
-      .select('id,reserva_id,tipo,monto,metodo,referencia,fecha_pago,created_at')
-      .order('created_at'),
-    supabase
-      .from('rental_inspecciones')
-      .select('id,reserva_id,tipo,kilometraje,combustible,observaciones,created_at')
-      .order('created_at'),
+  // PostgREST limits each response. Paginate in a stable order so totals are not truncated.
+  async function allRows<T>(
+    get: (
+      start: number,
+      end: number,
+    ) => PromiseLike<{
+      data: T[] | null;
+      error: { message: string } | null;
+    }>,
+  ): Promise<T[]> {
+    const rows: T[] = [];
+    const pageSize = 500;
+    for (let start = 0; ; start += pageSize) {
+      const { data, error } = await get(start, start + pageSize - 1);
+      if (error || !data)
+        throw Error(error?.message || 'La oficina no pudo devolver los registros.');
+      rows.push(...data);
+      if (data.length < pageSize) return rows;
+    }
+  }
+  const [autos, reservas, pagos, inspecciones] = await Promise.all([
+    allRows((start, end) =>
+      supabase!
+        .from('rental_autos')
+        .select('id,placa,marca,modelo,anio,tarifa_diaria,estado,kilometraje')
+        .order('created_at')
+        .order('id')
+        .range(start, end)
+        .abortSignal(signal),
+    ),
+    allRows((start, end) =>
+      supabase!
+        .from('rental_reservas')
+        .select(
+          'id,auto_id,cliente_nombre,cliente_dni,fecha_inicio,fecha_fin,total,estado,tarifa_aplicada,created_at',
+        )
+        .order('fecha_inicio', { ascending: false })
+        .order('id')
+        .range(start, end)
+        .abortSignal(signal),
+    ),
+    allRows((start, end) =>
+      supabase!
+        .from('rental_pagos')
+        .select('id,reserva_id,tipo,monto,metodo,referencia,fecha_pago,created_at')
+        .order('created_at')
+        .order('id')
+        .range(start, end)
+        .abortSignal(signal),
+    ),
+    allRows((start, end) =>
+      supabase!
+        .from('rental_inspecciones')
+        .select('id,reserva_id,tipo,kilometraje,combustible,observaciones,created_at')
+        .order('created_at')
+        .order('id')
+        .range(start, end)
+        .abortSignal(signal),
+    ),
   ]);
-  if (cars.error) throw Error(cars.error.message);
-  if (bookings.error) throw Error(bookings.error.message);
-  if (payments.error) throw Error(payments.error.message);
-  if (inspections.error) throw Error(inspections.error.message);
   return {
-    autos: cars.data as Car[],
-    reservas: bookings.data as Reservation[],
-    pagos: payments.data as Payment[],
-    inspecciones: inspections.data as Inspection[],
+    autos: autos as Car[],
+    reservas: reservas as Reservation[],
+    pagos: pagos as Payment[],
+    inspecciones: inspecciones as Inspection[],
   };
 }
 export function readableError(error: unknown): string {

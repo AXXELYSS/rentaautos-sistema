@@ -66,18 +66,19 @@ test('agrega y edita un vehículo; rechaza placa duplicada', async ({ page }) =>
   await page.getByRole('button', { name: 'Guardar vehículo' }).click();
   await expect(page.locator('.field-error')).toContainText('Ya existe');
 });
-test('Supabase: acceso visible y formulario de autenticación', async ({ page }) => {
+test('el acceso rápido a cobros selecciona el filtro por saldo', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Conectar mi oficina' }).click();
-  await expect(page.getByRole('heading', { name: 'Tu oficina en Supabase' })).toBeVisible();
-  await expect(page.getByLabel('Correo electrónico')).toBeVisible();
-  await page.getByRole('button', { name: 'Crear una cuenta nueva' }).click();
-  await expect(page.getByRole('button', { name: 'Crear cuenta', exact: true })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: /Por cobrar.*S\// }).click();
+  await expect(page.getByRole('button', { name: 'Por cobrar 3' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.locator('.reservation-table tbody tr')).toHaveCount(3);
 });
 for (const width of [1440, 768, 390])
-  test(`interfaz ${width}px: sin desbordamiento y con navegación accesible`, async ({ page }) => {
+  test(`interfaz ${width}px: sin desbordamiento y con navegación accesible`, async ({
+    page,
+  }, info) => {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Resumen de operaciones' })).toBeVisible();
@@ -85,7 +86,7 @@ for (const width of [1440, 768, 390])
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     ).toBeTruthy();
-    await page.screenshot({ path: `docs/verification/resumen-${width}.png`, fullPage: true });
+    await page.screenshot({ path: info.outputPath(`resumen-${width}.png`), fullPage: true });
     if (width <= 1100) {
       await page.getByRole('button', { name: 'Abrir menú' }).click();
     }
@@ -94,5 +95,5 @@ for (const width of [1440, 768, 390])
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     ).toBeTruthy();
-    await page.screenshot({ path: `docs/verification/reservas-${width}.png`, fullPage: true });
+    await page.screenshot({ path: info.outputPath(`reservas-${width}.png`), fullPage: true });
   });

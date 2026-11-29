@@ -114,7 +114,7 @@ export function BookingForm({
           onBlur={blur(key)}
           required
           {...(key === 'cliente_dni'
-            ? { inputMode: 'numeric', maxLength: 8 }
+            ? { inputMode: 'numeric' }
             : key === 'cliente_nombre'
               ? { maxLength: 100, autoComplete: 'name' }
               : {})}

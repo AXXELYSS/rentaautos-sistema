@@ -1,0 +1,13 @@
+diff --git a/client/components/BookingForm.tsx b/client/components/BookingForm.tsx
+index 61c2caa..763216c 100644
+--- a/client/components/BookingForm.tsx
++++ b/client/components/BookingForm.tsx
+@@ -114,7 +114,7 @@ export function BookingForm({
+           onBlur={blur(key)}
+           required
+           {...(key === 'cliente_dni'
+-            ? { inputMode: 'numeric', maxLength: 8 }
++            ? { inputMode: 'numeric' }
+             : key === 'cliente_nombre'
+               ? { maxLength: 100, autoComplete: 'name' }
+               : {})}

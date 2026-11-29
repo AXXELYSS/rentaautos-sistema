@@ -1,0 +1,74 @@
+
+> rentaautos@2.0.0 test:e2e
+> npm run build:demo && playwright test --grep FUN-02
+
+
+> rentaautos@2.0.0 build:demo
+> vite build --mode demo
+
+vite v6.4.5 building for demo...
+transforming...
+✓ 1640 modules transformed.
+rendering chunks...
+computing gzip size...
+../dist/demo/index.html                                              0.67 kB │ gzip:  0.39 kB
+../dist/demo/assets/ibm-plex-sans-latin-400-normal-CYLoc0-x.woff    22.10 kB
+../dist/demo/assets/ibm-plex-sans-latin-400-normal-CDDApCn2.woff2   22.59 kB
+../dist/demo/assets/ibm-plex-sans-latin-600-normal-Cu4Hd6ag.woff    23.88 kB
+../dist/demo/assets/ibm-plex-sans-latin-500-normal-BgVn5rGT.woff    23.92 kB
+../dist/demo/assets/ibm-plex-sans-latin-500-normal-6ng42L7E.woff2   24.18 kB
+../dist/demo/assets/ibm-plex-sans-latin-600-normal-CuJfVYMP.woff2   24.25 kB
+../dist/demo/assets/index-BCzwbR-h.css                              37.14 kB │ gzip:  8.16 kB
+../dist/demo/assets/index-Bab2YlxA.js                              295.02 kB │ gzip: 89.05 kB
+✓ built in 3.11s
+[WebServer] (node:11308) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:16012) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:8068) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:8068) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  x  1 [desktop] › e2e\operations.spec.ts:121:1 › FUN-02 un DNI de nueve dígitos se rechaza sin truncarlo (2.3s)
+
+
+  1) [desktop] › e2e\operations.spec.ts:121:1 › FUN-02 un DNI de nueve dígitos se rechaza sin truncarlo 
+
+    Error: expect(locator).toHaveValue(expected) failed
+
+    Locator:  getByLabel('DNI', { exact: true })
+    Expected: "123456789"
+    Received: "12345678"
+    Timeout:  1500ms
+
+    Call log:
+      - Expect "toHaveValue" getByLabel('DNI', { exact: true }) with timeout 1500ms
+      - waiting for getByLabel('DNI', { exact: true })
+        15 × locator resolved to <input required="" type="text" maxlength="8" aria-label="DNI" value="12345678" name="cliente_dni" inputmode="numeric" aria-invalid="false" id="booking-cliente_dni" aria-describedby="booking-cliente_dni-hint"/>
+           - unexpected value "12345678"
+
+
+      127 |   await dni.fill('123456789');
+      128 |   await dni.blur();
+    > 129 |   await expect(dni).toHaveValue('123456789', { timeout: 1500 });
+          |                     ^
+      130 |   await expect(page.locator('#booking-cliente_dni-error')).toContainText('exactamente 8 dígitos');
+      131 |   await page.getByRole('button', { name: 'Crear reserva', exact: true }).click();
+      132 |   await expect(page.getByRole('dialog')).toBeVisible();
+        at C:\Users\yabar\Desktop\rentaautos-sistema-main\e2e\operations.spec.ts:129:21
+
+    Error Context: test-results\operations-FUN-02-un-DNI-d-bfc93-os-se-rechaza-sin-truncarlo-desktop\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\operations-FUN-02-un-DNI-d-bfc93-os-se-rechaza-sin-truncarlo-desktop\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\operations-FUN-02-un-DNI-d-bfc93-os-se-rechaza-sin-truncarlo-desktop\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [desktop] › e2e\operations.spec.ts:121:1 › FUN-02 un DNI de nueve dígitos se rechaza sin truncarlo 

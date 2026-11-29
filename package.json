@@ -4,12 +4,21 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "dev": "vite --host 127.0.0.1 --port 3000",
+        "dev": "vite --host 127.0.0.1 --port 3000 --strictPort",
+        "dev:demo": "npm run dev -- --mode demo",
         "build": "tsc --noEmit && vite build",
         "start": "vite preview --host 127.0.0.1 --port 3000",
+        "build:demo": "vite build --mode demo",
         "check": "tsc --noEmit",
-        "test": "playwright test",
-        "test:e2e": "playwright test",
+        "test": "npm run test:unit && npm run test:e2e",
+        "test:unit": "tsx --test tests/domain.test.ts",
+        "test:coverage": "tsx --experimental-test-coverage --test tests/domain.test.ts",
+        "test:e2e": "npm run build:demo && playwright test",
+        "test:office": "powershell -NoProfile -File tests/run-office.ps1",
+        "test:sql": "powershell -NoProfile -File tests/run-sql.ps1",
+        "test:perf": "powershell -NoProfile -File tests/run-perf.ps1",
+        "test:zap": "node tests/run-zap.mjs",
+        "db:local": "powershell -NoProfile -File scripts/configure-local.ps1",
         "format": "prettier --write client e2e playwright.config.ts vite.config.js tsconfig.json"
     },
     "engines": {
@@ -29,6 +38,7 @@
         "@types/react-dom": "^19.0.0",
         "@vitejs/plugin-react": "^4.3.4",
         "prettier": "3.9.10",
+        "tsx": "4.23.15",
         "typescript": "^5.7.3",
         "vite": "^6.1.0"
     }

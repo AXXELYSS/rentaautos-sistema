@@ -1,0 +1,11 @@
+
+> rentaautos@2.0.0 test:zap
+> node tests/run-zap.mjs
+
+  ➜  Local:   http://localhost:3103/
+  ➜  Network: http://192.168.100.6:3103/
+  ➜  Network: http://172.21.160.1:3103/
+Using the Automation Framework
+WARN-NEW: Storable but Non-Cacheable Content [10049] x 5 
+WARN-NEW: Modern Web Application [10109] x 1 
+FAIL-NEW: 0	FAIL-INPROG: 0	WARN-NEW: 2	WARN-INPROG: 0	INFO: 0	IGNORE: 0	PASS: 66

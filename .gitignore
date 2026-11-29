@@ -23,6 +23,7 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 /.env.local
+/.vercel/
 /.env.*.local
 /dist
 /test-results
@@ -30,3 +31,4 @@ Thumbs.db
 /data
 /.taste-skill/inspect/
 /supabase/.temp/
+/supabase/.branches/

@@ -1,0 +1,194 @@
+
+> rentaautos@2.0.0 test:perf
+> powershell -NoProfile -File tests/run-perf.ps1
+
+Stopped services: [supabase_imgproxy_rentaautos supabase_pooler_rentaautos]
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: /scripts/quote.js
+        output: -
+
+     scenarios: (100.00%) 2 scenarios, 12 max VUs, 28s max duration (incl. graceful stop):
+              * baseline: 1 looping VUs for 10s (gracefulStop: 1s)
+              * concurrent: 12 looping VUs for 15s (startTime: 12s, gracefulStop: 1s)
+
+
+running (01.0s), 01/12 VUs, 4 complete and 0 interrupted iterations
+baseline     [  10% ] 1 VUs    01.0s/10s
+concurrent • [   0% ] waiting  11.0s
+
+running (02.0s), 01/12 VUs, 9 complete and 0 interrupted iterations
+baseline     [  20% ] 1 VUs    02.0s/10s
+concurrent • [   0% ] waiting  10.0s
+
+running (03.0s), 01/12 VUs, 14 complete and 0 interrupted iterations
+baseline     [  30% ] 1 VUs    03.0s/10s
+concurrent • [   0% ] waiting  09.0s
+
+running (04.0s), 01/12 VUs, 19 complete and 0 interrupted iterations
+baseline     [  40% ] 1 VUs    04.0s/10s
+concurrent • [   0% ] waiting  08.0s
+
+running (05.0s), 01/12 VUs, 24 complete and 0 interrupted iterations
+baseline     [  50% ] 1 VUs    05.0s/10s
+concurrent • [   0% ] waiting  07.0s
+
+running (06.0s), 01/12 VUs, 29 complete and 0 interrupted iterations
+baseline     [  60% ] 1 VUs    06.0s/10s
+concurrent • [   0% ] waiting  06.0s
+
+running (07.0s), 01/12 VUs, 34 complete and 0 interrupted iterations
+baseline     [  70% ] 1 VUs    07.0s/10s
+concurrent • [   0% ] waiting  05.0s
+
+running (08.0s), 01/12 VUs, 39 complete and 0 interrupted iterations
+baseline     [  80% ] 1 VUs    08.0s/10s
+concurrent • [   0% ] waiting  04.0s
+
+running (09.0s), 01/12 VUs, 43 complete and 0 interrupted iterations
+baseline     [  90% ] 1 VUs    09.0s/10s
+concurrent • [   0% ] waiting  03.0s
+
+running (10.0s), 01/12 VUs, 48 complete and 0 interrupted iterations
+baseline     [ 100% ] 1 VUs    10.0s/10s
+concurrent • [   0% ] waiting  02.0s
+
+running (11.0s), 00/12 VUs, 49 complete and 0 interrupted iterations
+baseline   ✓ [ 100% ] 1 VUs    10s
+concurrent • [   0% ] waiting  01.0s
+
+running (12.0s), 00/12 VUs, 49 complete and 0 interrupted iterations
+baseline   ✓ [ 100% ] 1 VUs    10s
+concurrent • [   0% ] waiting  00.0s
+
+running (13.0s), 12/12 VUs, 97 complete and 0 interrupted iterations
+baseline   ✓ [ 100% ] 1 VUs   10s
+concurrent   [   7% ] 12 VUs  01.0s/15s
+
+running (14.0s), 12/12 VUs, 157 complete and 0 interrupted iterations
+baseline   ✓ [ 100% ] 1 VUs   10s
+concurrent   [  13% ] 12 VUs  02.0s/15s
+
+running (15.0s), 12/12 VUs, 217 complete and 0 interrupted iterations
+baseline   ✓ [ 100% ] 1 VUs   10s
+concurrent   [  20% ] 12 VUs  03.0s/15s
+
+running (16.0s), 12/12 VUs, 277 complete and 0 interrupted iterations
+baseline   ✓ [ 100% ] 1 VUs   10s
+concurrent   [  27% ] 12 VUs  04.0s/15s
+
+running (17.0s), 12/12 VUs, 337 complete and 0 interrupted iterations
+baseline   ✓ [ 100% ] 1 VUs   10s
+concurrent   [  33% ] 12 VUs  05.0s/15s
+
+running (18.0s), 12/12 VUs, 397 complete and 0 interrupted iterations
+baseline   ✓ [ 100% ] 1 VUs   10s
+concurrent   [  40% ] 12 VUs  06.0s/15s
+
+running (19.0s), 12/12 VUs, 455 complete and 0 interrupted iterations
+baseline   ✓ [ 100% ] 1 VUs   10s
+concurrent   [  47% ] 12 VUs  07.0s/15s
+
+running (20.0s), 12/12 VUs, 511 complete and 0 interrupted iterations
+baseline   ✓ [ 100% ] 1 VUs   10s
+concurrent   [  53% ] 12 VUs  08.0s/15s
+
+running (21.0s), 12/12 VUs, 565 complete and 0 interrupted iterations
+baseline   ✓ [ 100% ] 1 VUs   10s
+concurrent   [  60% ] 12 VUs  09.0s/15s
+
+running (22.0s), 12/12 VUs, 625 complete and 0 interrupted iterations
+baseline   ✓ [ 100% ] 1 VUs   10s
+concurrent   [  67% ] 12 VUs  10.0s/15s
+
+running (23.0s), 12/12 VUs, 685 complete and 0 interrupted iterations
+baseline   ✓ [ 100% ] 1 VUs   10s
+concurrent   [  73% ] 12 VUs  11.0s/15s
+
+running (24.0s), 12/12 VUs, 745 complete and 0 interrupted iterations
+baseline   ✓ [ 100% ] 1 VUs   10s
+concurrent   [  80% ] 12 VUs  12.0s/15s
+
+running (25.0s), 12/12 VUs, 805 complete and 0 interrupted iterations
+baseline   ✓ [ 100% ] 1 VUs   10s
+concurrent   [  87% ] 12 VUs  13.0s/15s
+
+running (26.0s), 12/12 VUs, 865 complete and 0 interrupted iterations
+baseline   ✓ [ 100% ] 1 VUs   10s
+concurrent   [  93% ] 12 VUs  14.0s/15s
+
+running (27.0s), 12/12 VUs, 925 complete and 0 interrupted iterations
+baseline   ✓ [ 100% ] 1 VUs   10s
+concurrent   [ 100% ] 12 VUs  15.0s/15s
+
+
+  █ THRESHOLDS 
+
+    checks{scenario:baseline}
+    ✓ 'rate==1' rate=100.00%
+
+    checks{scenario:concurrent}
+    ✓ 'rate==1' rate=100.00%
+
+    http_req_duration{scenario:baseline}
+    ✓ 'p(95)<250' p(95)=4.66ms
+
+    http_req_duration{scenario:concurrent}
+    ✓ 'p(95)<500' p(95)=4.46ms
+
+    http_req_failed{scenario:baseline}
+    ✓ 'rate<0.01' rate=0.00%
+
+    http_req_failed{scenario:concurrent}
+    ✓ 'rate<0.01' rate=0.00%
+
+    http_reqs{scenario:baseline}
+    ✓ 'count>=25' count=49
+
+    http_reqs{scenario:concurrent}
+    ✓ 'count>=350' count=888
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 937     34.48621/s
+    checks_succeeded...: 100.00% 937 out of 937
+    checks_failed......: 0.00%   0 out of 937
+
+    ✓ 200 y total S/240 en 2 días
+
+    HTTP
+    http_req_duration..............: avg=3.93ms   min=2.45ms   med=3.54ms   max=55.2ms p(90)=4.2ms    p(95)=4.47ms  
+      { expected_response:true }...: avg=3.93ms   min=2.45ms   med=3.54ms   max=55.2ms p(90)=4.2ms    p(95)=4.47ms  
+      { scenario:baseline }........: avg=3.82ms   min=3ms      med=3.68ms   max=6.97ms p(90)=4.25ms   p(95)=4.66ms  
+      { scenario:concurrent }......: avg=3.94ms   min=2.45ms   med=3.52ms   max=55.2ms p(90)=4.18ms   p(95)=4.46ms  
+    http_req_failed................: 0.00%  0 out of 937
+      { scenario:baseline }........: 0.00%  0 out of 49
+      { scenario:concurrent }......: 0.00%  0 out of 888
+    http_reqs......................: 937    34.48621/s
+      { scenario:baseline }........: 49     1.803441/s
+      { scenario:concurrent }......: 888    32.682769/s
+
+    EXECUTION
+    iteration_duration.............: avg=204.74ms min=202.75ms med=204.34ms max=261ms  p(90)=205.13ms p(95)=205.39ms
+    iterations.....................: 937    34.48621/s
+    vus............................: 12     min=0        max=12
+    vus_max........................: 12     min=12       max=12
+
+    NETWORK
+    data_received..................: 377 kB 14 kB/s
+    data_sent......................: 1.1 MB 40 kB/s
+
+
+
+
+running (27.2s), 00/12 VUs, 937 complete and 0 interrupted iterations
+baseline   ✓ [ 100% ] 1 VUs   10s
+concurrent ✓ [ 100% ] 12 VUs  15s

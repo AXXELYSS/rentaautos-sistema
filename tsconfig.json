@@ -14,5 +14,5 @@
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true
   },
-  "include": ["client", "playwright.config.ts", "e2e"]
+  "include": ["client", "playwright*.config.ts", "e2e", "tests/**/*.ts"]
 }

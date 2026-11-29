@@ -31,7 +31,7 @@ test('edita fechas y vehículo, recalcula y mantiene el cliente', async ({ page 
 
 test('entrega y devolución guardan inspecciones, validan km y cierran el alquiler', async ({
   page,
-}) => {
+}, info) => {
   const row = await book(page);
   await page.getByRole('button', { name: 'Registrar entrega', exact: true }).click();
   await page.getByLabel('Kilometraje de entrega').fill('21010');
@@ -50,12 +50,12 @@ test('entrega y devolución guardan inspecciones, validan km y cierran el alquil
   await expect(page.getByRole('heading', { name: 'Devolución registrada' })).toBeVisible();
   await expect(row).toContainText('Finalizada');
   await page.screenshot({
-    path: 'docs/verification/segunda-revision-devolucion.png',
+    path: info.outputPath('devolucion.png'),
     fullPage: true,
   });
 });
 
-test('adelantos, saldo, sobrepago y comprobante imprimible', async ({ page }) => {
+test('adelantos, saldo, sobrepago y comprobante imprimible', async ({ page }, info) => {
   await book(page);
   await page.getByRole('button', { name: 'Pagos', exact: true }).click();
   await page.getByLabel('Importe (S/)', { exact: true }).fill('100');
@@ -69,7 +69,7 @@ test('adelantos, saldo, sobrepago y comprobante imprimible', async ({ page }) =>
   await page.getByLabel('Importe (S/)', { exact: true }).fill('260');
   await page.getByRole('button', { name: 'Guardar pago' }).click();
   await expect(page.locator('.payment-state')).toHaveText('Pagado');
-  await page.screenshot({ path: 'docs/verification/segunda-revision-pagos.png', fullPage: true });
+  await page.screenshot({ path: info.outputPath('pagos.png'), fullPage: true });
   await page.getByRole('button', { name: 'Comprobante', exact: true }).click();
   await expect(page.locator('.receipt')).toContainText('Cliente Segunda Revisión');
   await expect(page.locator('.receipt')).toContainText('OP-100');
@@ -79,7 +79,7 @@ test('adelantos, saldo, sobrepago y comprobante imprimible', async ({ page }) =>
   await expect(page.locator('.workspace-main')).toBeHidden();
   await expect(page.locator('.receipt')).toBeVisible();
   await page.screenshot({
-    path: 'docs/verification/segunda-revision-comprobante.png',
+    path: info.outputPath('comprobante.png'),
     fullPage: true,
   });
 });
@@ -118,6 +118,20 @@ test('validaciones junto al campo: DNI, fecha y placa', async ({ page }) => {
   await expect(page.locator('#car-placa-error')).toContainText('ABC-123');
 });
 
+test('FUN-02 un DNI de nueve dígitos se rechaza sin truncarlo', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Nueva reserva', exact: true }).click();
+  await page.getByLabel('Vehículo', { exact: true }).selectOption('demo-2');
+  await page.getByLabel('Nombre completo').fill('Cliente de Identidad QA');
+  const dni = page.getByLabel('DNI', { exact: true });
+  await dni.fill('123456789');
+  await dni.blur();
+  await expect(dni).toHaveValue('123456789', { timeout: 1500 });
+  await expect(page.locator('#booking-cliente_dni-error')).toContainText('exactamente 8 dígitos');
+  await page.getByRole('button', { name: 'Crear reserva', exact: true }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+});
+
 test('las devoluciones de hoy y atrasadas permanecen visibles y el auto ocupado', async ({
   page,
 }) => {
@@ -139,7 +153,7 @@ test('las devoluciones de hoy y atrasadas permanecen visibles y el auto ocupado'
   await expect(page.locator('.return-alerts')).toContainText('1 día(s) de atraso');
 });
 
-test('detalle de operaciones en móvil sin desbordamiento', async ({ page }) => {
+test('detalle de operaciones en móvil sin desbordamiento', async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/#reservas');
   const row = page.locator('.reservation-table tr').filter({ hasText: 'Lucía Mendoza' });
@@ -149,5 +163,5 @@ test('detalle de operaciones en móvil sin desbordamiento', async ({ page }) => 
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   ).toBeTruthy();
   await expect(page.getByLabel('Kilometraje de devolución')).toBeVisible();
-  await page.screenshot({ path: 'docs/verification/segunda-revision-movil.png', fullPage: true });
+  await page.screenshot({ path: info.outputPath('detalle-movil.png'), fullPage: true });
 });
