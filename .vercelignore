@@ -1,0 +1,11 @@
+.env*
+!.env.example
+/Consignav2.pdf
+/EFinal.pdf
+/Pruebas y Calidad de Software.pdf
+/docs
+/legacy
+/outputs
+/test-results
+/supabase
+/.taste-skill

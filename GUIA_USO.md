@@ -36,6 +36,12 @@ Aplica las migraciones de `supabase/migrations/` en orden si el proyecto es nuev
 
 Los archivos `.env.local` se excluyen del repositorio. Las claves `service_role`, las claves secretas y la contraseña de la base deben permanecer en el entorno del responsable. Separar una oficina por cuenta es el alcance de esta versión.
 
+### Publicar en Vercel
+
+El repositorio incluye la configuración de Vercel para compilar con `npm run build` y servir `dist/client`. Configura `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` en el entorno de producción de Vercel antes de desplegar. `vercel.json` permite el origen de Supabase de Rentaautos. Si usas otra instancia, actualiza también el origen de `connect-src`.
+
+Agrega la URL pública de Vercel en las redirecciones permitidas de Supabase Authentication para que los enlaces de confirmación y recuperación vuelvan a la oficina publicada.
+
 ## Operar la oficina
 
 | Necesidad | Acción |

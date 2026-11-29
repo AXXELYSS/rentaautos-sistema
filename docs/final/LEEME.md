@@ -6,6 +6,7 @@ La entrega contiene el código, el esquema de base de datos y la documentación 
 | --- | --- |
 | Informe profesional | [Informe en Word](Informe_Rentaautos.docx) y [versión PDF](Informe_Rentaautos.pdf) |
 | Diapositivas | [Sustentación en PowerPoint](Sustentacion_Rentaautos.pptx) |
+| Registro de pruebas en Excel | [Matriz filtrable con resultados y evidencias](Matriz_Pruebas_Rentaautos.xlsx) |
 | Matriz, precondiciones, datos, pasos y resultados esperados | [Catálogo de 14 casos](CASOS.md) |
 | Recorrido, comandos y banco de preguntas | [Guion de sustentación](SUSTENTACION.md) |
 | Configuración y primer acceso | [Guía de uso](../../GUIA_USO.md) |

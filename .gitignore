@@ -23,6 +23,7 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 /.env.local
+/.vercel/
 /.env.*.local
 /dist
 /test-results
