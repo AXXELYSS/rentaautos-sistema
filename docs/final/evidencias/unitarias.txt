@@ -1,0 +1,73 @@
+
+> rentaautos@2.0.0 test:coverage
+> tsx --experimental-test-coverage --test tests/domain.test.ts
+
+TAP version 13
+# Subtest: UNI-01 DNI 1234567
+ok 1 - UNI-01 DNI 1234567
+  ---
+  duration_ms: 1.9976
+  ...
+# Subtest: UNI-01 DNI 01234567
+ok 2 - UNI-01 DNI 01234567
+  ---
+  duration_ms: 0.3877
+  ...
+# Subtest: UNI-01 DNI 123456789
+ok 3 - UNI-01 DNI 123456789
+  ---
+  duration_ms: 0.2624
+  ...
+# Subtest: UNI-01 DNI AB123456
+ok 4 - UNI-01 DNI AB123456
+  ---
+  duration_ms: 0.2398
+  ...
+# Subtest: UNI-02 saldo con pago, reembolso y un pago de otra reserva
+ok 5 - UNI-02 saldo con pago, reembolso y un pago de otra reserva
+  ---
+  duration_ms: 1.8298
+  ...
+# Subtest: REG-02 sobrepago por un céntimo y pago exacto
+ok 6 - REG-02 sobrepago por un céntimo y pago exacto
+  ---
+  duration_ms: 0.932
+  ...
+# Subtest: fecha inexistente y fecha bisiesta
+ok 7 - fecha inexistente y fecha bisiesta
+  ---
+  duration_ms: 0.1483
+  ...
+# Subtest: combustible en los límites y fuera del rango
+ok 8 - combustible en los límites y fuera del rango
+  ---
+  duration_ms: 0.262
+  ...
+# Subtest: REG-01 cotización rechaza contención y admite fechas disjuntas
+ok 9 - REG-01 cotización rechaza contención y admite fechas disjuntas
+  ---
+  duration_ms: 1.3222
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 610.5502
+# start of coverage report
+# ----------------------------------------------------------------------------------
+# file            | line % | branch % | funcs % | uncovered lines
+# ----------------------------------------------------------------------------------
+# client          |        |          |         | 
+#  domain.ts      |  19.17 |    78.57 |   50.00 | 1-60 75-76 79-101 103-198 228-240
+#  operations.ts  |  48.65 |    41.18 |   60.00 | 51 56-111
+#  validation.ts  |  73.49 |    38.46 |   83.33 | 32-53
+# tests           |        |          |         | 
+#  domain.test.ts | 100.00 |   100.00 |  100.00 | 
+# ----------------------------------------------------------------------------------
+# all files       |  43.83 |    57.35 |   70.00 | 
+# ----------------------------------------------------------------------------------
+# end of coverage report
